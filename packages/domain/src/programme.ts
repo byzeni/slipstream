@@ -45,9 +45,12 @@ export const ProgrammeInfo = Schema.Struct({
 export type ProgrammeInfo = typeof ProgrammeInfo.Type;
 
 /** One guide entry. */
-export const Programme = Schema.Struct({ id: ProgrammeId, ...ProgrammeInfo.fields }).annotate({
-  identifier: "Programme",
-});
+export const Programme = Schema.Struct({
+  id: ProgrammeId,
+  ...ProgrammeInfo.fields,
+  /** The guide marks this airing as new or a premiere; absent when it does not. */
+  isNew: Schema.optionalKey(Schema.Boolean),
+}).annotate({ identifier: "Programme" });
 export type Programme = typeof Programme.Type;
 
 /**

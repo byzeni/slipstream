@@ -217,12 +217,12 @@ describe("the series recording editor", () => {
 });
 
 describe("the Episodes section", () => {
-  it("starts on new episodes only", async () => {
+  it("starts on only the episodes you don't have yet", async () => {
     const { host, waitFor } = await render(
       <SeriesEditorPage seed={{ title: "Live F1:", channel: skyF1 }} />,
     );
     await waitFor(() => expect(host.querySelector("[aria-busy]")).toBeNull());
-    expect(radio(host, "New episodes only")?.checked).toBe(true);
+    expect(radio(host, "Episodes you don't have yet")?.checked).toBe(true);
     expect(radio(host, "All airings")?.checked).toBe(false);
   });
 
@@ -236,6 +236,33 @@ describe("the Episodes section", () => {
     await click(buttonNamed(host, "Save"));
     await waitFor(() =>
       expect(server.data.rules.find((rule) => rule.id === "tatort")?.skipRepeats).toBe(false),
+    );
+  });
+
+  it("greys New airings only out where the guide marks none", async () => {
+    const { host, waitFor } = await render(
+      <SeriesEditorPage seed={{ title: "Live F1:", channel: skyF1 }} />,
+    );
+    await waitFor(() => expect(radio(host, "New airings only")?.disabled).toBe(true));
+    expect(host.textContent).toContain("Your guide doesn't mark new airings here.");
+  });
+
+  it("saves New airings only where the guide marks them", async () => {
+    const { host, waitFor, click, server } = await render(
+      <SeriesEditorPage ruleId={RuleId.make("tatort")} />,
+      (data) => {
+        data.programmes = data.programmes.map((programme) => ({ ...programme, isNew: true }));
+      },
+    );
+    await waitFor(() => expect(host.textContent).toContain("Only what the guide marks as new."));
+    expect(radio(host, "New airings only")?.disabled).toBe(false);
+    await click(radio(host, "New airings only"));
+    await click(buttonNamed(host, "Save"));
+    await waitFor(() =>
+      expect(server.data.rules.find((rule) => rule.id === "tatort")).toMatchObject({
+        skipRepeats: true,
+        onlyNew: true,
+      }),
     );
   });
 

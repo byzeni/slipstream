@@ -167,8 +167,9 @@ with the same kinds, status lines and offer step. A tap still plays.
 - Title "Edit series recording" / "New series recording"; summary sentence at the top.
 - Sections: **Name & channels**, **Title** (conditions; regex stays behind *More options*),
   **When**, **Extra time**, **Episodes** (new, §3.6), **Goes to & Keep**.
-- **Episodes** section: a two-option radio, *Only episodes you don't have yet* (default) / *Every
-  airing* (field `skipRepeats`); the help line under the first option; for series recordings
+- **Episodes** section: a three-option radio, *Episodes you don't have yet* (default) / *New
+  airings only* / *All airings* (fields `skipRepeats` and `onlyNew`), a help line under each; *New
+  airings only* cannot be picked where the guide marks none (`marksNew`); for series recordings
   whose matches are date-identified, the note from §4.3; and, when the history has rows for this
   series recording, the line "12 deleted episodes won't be recorded again · *Forget them*", which
   clears that history for the owner (`DELETE /rules/:id/history`, confirm in place, toast).
@@ -316,6 +317,10 @@ The earliest airing that can be served wins (planning goes by start time), so an
 on Das Erste on Sunday and on ONE on Tuesday is scheduled on Sunday, and Tuesday shows "Already
 scheduled Sun 22, 20:15". Simulcasts (HD and SD at the same time) collapse into one recording the
 same way.
+
+**New airings only** (`onlyNew`) also leaves out every airing the guide does not mark as new
+(XMLTV `<new/>` or `<premiere/>`), whether or not the owner has the episode. The preview says "Not
+marked new" beside each. An airing left out this way adds no owner to another copy.
 
 *Skip this one* (cancelling one scheduled airing) stays airing-specific: it keeps today's
 tombstone and does not stop a later repeat of that episode being recorded.
@@ -546,6 +551,8 @@ than "needs a repeat".
 gains, per programme and after the same-airing check:
 
 ```
+per matching rule with onlyNew:
+  airing not marked as new              → that rule skips "NotNew"
 same airing (findDuplicate, unchanged) → skip "AlreadyScheduled" (tombstones keep working)
 duplicate guide entry                   → skip "DuplicateEntry"
 per matching rule with skipRepeats:
@@ -612,6 +619,7 @@ What this model added to the database (since folded into the baseline migration,
 | Table | Change | Existing rows |
 | --- | --- | --- |
 | `rules` | `skip_repeats integer not null default 1`; `offer_declined integer not null default 0` | *Only episodes you don't have yet* for existing series recordings (owner default), with the one-time Home notice (§3.6) |
+| `rules`, `programmes` | `rules.only_new integer not null default 0`; `programmes.is_new integer not null default 0` | off; the next guide refresh fills in the marks |
 | `collections` | `rule_id text unique references rules(id) on delete restrict` | null: every existing collection stays standalone with its own matcher |
 | `recordings` | `replaces_id text references recordings(id) on delete set null`; `replaced_by_id text references recordings(id) on delete set null`; `hidden_at integer`; `rerun_outcome text` (`kept`, `declined`, `exhausted`; null = none); `rerun_until integer`; `rerun_attempts integer not null default 0` | null / 0 |
 | `recording_owners` | `added_by_rule_id text references rules(id) on delete set null` | null |
@@ -650,8 +658,10 @@ test):
 - `POST /rules/:id/offer/decline` → `Rule` (sets `offerDeclined`). `GET /rules/:id/offer` →
   `{ offer?: CollectionOffer }`. `RulePreview` gains `offer?: CollectionOffer` (`{ name, layout,
   groups: number, examples }`).
+- `Rule` also has `onlyNew?: boolean` (absent = false) and `RulePreview` `marksNew?: boolean`
+  (whether the guide marks new airings on the matches' channels; absent without matches).
 - `RuleMatchPreview`: `skip?: { _tag: "SameAiring" } | { _tag: "DuplicateEntry" } | { _tag:
-  "Repeat"; of: RepeatRef }` replaces `duplicate`. `RepeatRef = { recordingId?, start, channelId,
+  "NotNew" } | { _tag: "Repeat"; of: RepeatRef }` replaces `duplicate`. `RepeatRef = { recordingId?, start, channelId,
   state: "completed" | "incomplete" | "recording" | "scheduled" | "history" }`.
 - `POST /rules/:id/collection` `{ name, layout? }` → `Collection` (creates a linked collection and
   sets the rule's `collectionId`, one transaction; 403 without collection permission).

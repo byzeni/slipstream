@@ -5,6 +5,7 @@ import {
   type ConditionDraft,
   draftExtraTime,
   draftProblems,
+  episodeChoices,
   goesToView,
   previewStatus,
   newCondition,
@@ -18,7 +19,14 @@ import {
   toRuleInput,
   toRuleUpdate,
 } from "@slipstream/domain";
-import { formatters, m, pathLabels, seriesCardLine, seriesKeepKindLabel } from "@slipstream/i18n";
+import {
+  formatters,
+  m,
+  pathLabels,
+  seriesCardLine,
+  seriesEpisodesText,
+  seriesKeepKindLabel,
+} from "@slipstream/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
@@ -381,16 +389,24 @@ export const EditorForm = ({
         </Section>
 
         <Section title={m.series_section_episodes()}>
-          <OptionRow
-            title={m.series_episodes_new()}
-            selected={draft.skipRepeats}
-            onPress={editable ? () => update({ skipRepeats: true }) : undefined}
-          />
-          <OptionRow
-            title={m.series_episodes_every()}
-            selected={!draft.skipRepeats}
-            onPress={editable ? () => update({ skipRepeats: false }) : undefined}
-          />
+          {episodeChoices.map((episodes) => {
+            const { label, help } = seriesEpisodesText(episodes);
+            // Where the guide marks no new airings, "New airings only" would record nothing.
+            const unmarked = episodes === "new" && preview.data?.marksNew === false;
+            return (
+              <OptionRow
+                key={episodes}
+                title={label}
+                hint={unmarked ? m.series_episodes_new_unmarked() : help}
+                selected={draft.episodes === episodes}
+                onPress={
+                  editable && (!unmarked || draft.episodes === "new")
+                    ? () => update({ episodes })
+                    : undefined
+                }
+              />
+            );
+          })}
         </Section>
 
         <Section title={m.series_section_extra()}>

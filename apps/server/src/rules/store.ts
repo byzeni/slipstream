@@ -17,5 +17,6 @@ export const toRule = (row: typeof rules.$inferSelect): Rule => ({
   ...(row.collectionId === null ? {} : { collectionId: CollectionId.make(row.collectionId) }),
   createdAt: toInstant(row.createdAt),
   skipRepeats: row.skipRepeats,
+  onlyNew: row.onlyNew,
   offerDeclined: row.offerDeclined,
 });

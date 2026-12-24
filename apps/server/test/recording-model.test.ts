@@ -251,6 +251,15 @@ describe("series recordings and their linked collections", () => {
     expect(stored.skipRepeats).toBe(false);
   });
 
+  it("keeps New airings only through an update from a client that does not know it", async () => {
+    const plain = await createRule(admin, ruleBody("Older client", f1.id, "Older"));
+    const saved = await admin.request("GET", `/api/rules/${plain.id}`);
+    expect(saved.json).toMatchObject({ onlyNew: false });
+    const rule = await createRule(admin, ruleBody("Only new", f1.id, "New", { onlyNew: true }));
+    const renamed = await admin.request("PATCH", `/api/rules/${rule.id}`, { name: "Renamed new" });
+    expect(renamed.json).toMatchObject({ name: "Renamed new", onlyNew: true });
+  });
+
   it("links a collection to a rule and rewrites its snapshot with every save", async () => {
     const rule = await createRule(admin, ruleBody("Snapshot", f1.id, "Snap"));
     const collection = await group(rule.id, "Snapshots");

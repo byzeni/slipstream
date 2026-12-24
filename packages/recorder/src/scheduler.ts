@@ -43,6 +43,7 @@ import {
   type TimeRange,
   totalMillis,
   type UserId,
+  takesAiring,
 } from "@slipstream/domain";
 import {
   Clock,
@@ -457,7 +458,10 @@ const makeScheduler = Effect.fnUntraced(function* (options: SchedulerOptions) {
           const existing = findDuplicate({ ...programme, programmeId: programme.id }, active);
           if (existing === undefined) continue;
           for (const rule of allRules) {
-            if (matchRule(rule, programme, options.timeZone) !== undefined) {
+            if (
+              takesAiring(rule, programme) &&
+              matchRule(rule, programme, options.timeZone) !== undefined
+            ) {
               yield* repo.addOwners(existing.id, [rule.ownerId], rule.id);
             }
           }

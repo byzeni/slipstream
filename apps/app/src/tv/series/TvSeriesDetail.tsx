@@ -5,6 +5,7 @@ import {
   draftExtraTime,
   draftFromRule,
   draftProblems,
+  episodeChoice,
   epochMs,
   goesToOptions,
   type SeriesDraft,
@@ -16,6 +17,7 @@ import {
   pathLabels,
   seriesCardLine,
   seriesConditionKindLabel,
+  seriesEpisodesText,
   seriesKeepKindLabel,
 } from "@slipstream/i18n";
 import { useQueryClient } from "@tanstack/react-query";
@@ -244,7 +246,7 @@ const SeriesPage = ({
     // On and off switch on their own; Save never undoes a switch made meanwhile.
     const changes = toRuleUpdate(
       { ...draft, enabled: rule.enabled },
-      { skipRepeats: rule.skipRepeats },
+      { episodes: episodeChoice(rule) },
       extra.fallback.padding,
     );
     runAction(apiActions.updateRule(rule.id, changes))
@@ -380,7 +382,7 @@ const SeriesPage = ({
               "episodes",
               "series",
               m.series_section_episodes(),
-              current.skipRepeats ? m.series_episodes_new() : m.series_episodes_every(),
+              seriesEpisodesText(current.episodes).label,
             )}
             {settingRow("extra", "clock", m.series_section_extra(), m.padding_value(extra.padding))}
             {goes === undefined ? (
@@ -479,9 +481,9 @@ const SeriesPage = ({
         />
       ) : open === "episodes" ? (
         <EpisodesSheet
-          skipRepeats={current.skipRepeats}
-          onPick={(skipRepeats) => {
-            update({ skipRepeats });
+          value={current.episodes}
+          onPick={(episodes) => {
+            update({ episodes });
             close();
           }}
           onClose={close}

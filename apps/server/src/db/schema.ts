@@ -335,6 +335,8 @@ export const programmes = table(
     originalAirDate: json<PartialDate>(),
     repeat: flag().notNull(),
     live: flag().notNull(),
+    /** The guide marks the airing as new or a premiere. */
+    isNew: flag().notNull().default(false),
     imageUrl: text(),
     /** A picture found online for the title (TMDB), filled in by the online artwork worker. */
     onlineImageUrl: text(),
@@ -397,6 +399,8 @@ export const rules = table(
     createdAt: millis().notNull(),
     /** "Only episodes you don't have yet" (recording model §3.6). */
     skipRepeats: flag().notNull().default(true),
+    /** "New airings only" (§3.6). */
+    onlyNew: flag().notNull().default(false),
     /** The owner said "No thanks" to the collection offer (§3.3). */
     offerDeclined: flag().notNull().default(false),
   },

@@ -26,6 +26,11 @@ export const Rule = Schema.Struct({
    * episode the owner already has or has scheduled is left out (recording model §3.6).
    */
   skipRepeats: Schema.Boolean,
+  /**
+   * "New airings only": leaves out every airing the guide does not mark as new. Absent counts as
+   * false, for clients from before it.
+   */
+  onlyNew: Schema.optionalKey(Schema.Boolean),
   /** The owner said "No thanks" to grouping its programmes in a collection (§3.3). */
   offerDeclined: Schema.Boolean,
 }).annotate({ identifier: "Rule" });
@@ -65,6 +70,12 @@ export interface RuleMatch {
   readonly range: TimeRange;
   readonly match: MatchResult;
 }
+
+/** Whether a rule takes this airing of what it matches: with `onlyNew`, only one marked as new. */
+export const takesAiring = (
+  rule: Pick<Rule, "onlyNew">,
+  programme: Pick<Programme, "isNew">,
+): boolean => rule.onlyNew !== true || programme.isNew === true;
 
 /** Matches one rule against one programme. Disabled rules never match. */
 export const matchRule = (

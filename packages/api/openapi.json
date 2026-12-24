@@ -10741,6 +10741,9 @@
           "skipRepeats": {
             "type": "boolean"
           },
+          "onlyNew": {
+            "type": "boolean"
+          },
           "offerDeclined": {
             "type": "boolean"
           }
@@ -10809,6 +10812,9 @@
           },
           "offer": {
             "$ref": "#/components/schemas/CollectionOffer"
+          },
+          "marksNew": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -10886,6 +10892,21 @@
             "required": [
               "_tag",
               "of"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "_tag": {
+                "type": "string",
+                "enum": [
+                  "NotNew"
+                ]
+              }
+            },
+            "required": [
+              "_tag"
             ],
             "additionalProperties": false
           }
@@ -10974,6 +10995,9 @@
           "onlineImageUrl": {
             "type": "string",
             "title": "http(s) URL"
+          },
+          "isNew": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -11069,6 +11093,9 @@
           },
           "skipRepeats": {
             "type": "boolean"
+          },
+          "onlyNew": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -11102,6 +11129,9 @@
             "$ref": "#/components/schemas/Retention"
           },
           "skipRepeats": {
+            "type": "boolean"
+          },
+          "onlyNew": {
             "type": "boolean"
           },
           "collectionId": {

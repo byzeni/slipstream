@@ -140,7 +140,9 @@ test.describe("the Episodes section at 1440 × 900", () => {
       await settle(page);
       await openOptions(page);
       const episodes = page.getByRole("radiogroup", { name: "Episodes" });
-      await expect(episodes.getByRole("radio", { name: "New episodes only" })).toBeChecked();
+      await expect(
+        episodes.getByRole("radio", { name: "Episodes you don't have yet" }),
+      ).toBeChecked();
       const every = episodes.getByRole("radio", { name: "All airings" });
       // The row is the target; the native radio under the drawn circle is for the keyboard.
       await episodes.getByText("All airings", { exact: true }).click();

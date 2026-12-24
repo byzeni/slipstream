@@ -103,7 +103,12 @@ const freshProgramme = () => {
 };
 
 /** A rule for exactly this programme's title on its channel. */
-const ruleFor = async (browser: Browser, programme: Programme, name = programme.title) => {
+const ruleFor = async (
+  browser: Browser,
+  programme: Programme,
+  name = programme.title,
+  extra = {},
+) => {
   const created = await browser.request("POST", "/api/rules", {
     name,
     enabled: true,
@@ -116,6 +121,7 @@ const ruleFor = async (browser: Browser, programme: Programme, name = programme.
     padding: { beforeMinutes: 0, afterMinutes: 0 },
     retention: { _tag: "KeepAll" },
     skipRepeats: true,
+    ...extra,
   });
   expect(created.status).toBe(200);
   return created.json as Rule;
@@ -213,6 +219,25 @@ describe("deleting a series recording others share", () => {
 
     expect((await mara.browser.request("DELETE", `/api/rules/${rule.id}`)).status).toBe(204);
     // Only Mara left it; with no rule of Jonas's wanting it, it is his hand recording now.
+    expect(await scheduledOf(programme)).toEqual([
+      { id: planned?.id, ruleId: null, owners: [{ userId: jonas.id, addedBy: null }] },
+    ]);
+  });
+
+  it("does not hand an unmarked airing to Jonas's New airings only rule", async () => {
+    const jonas = await profile("jonas-new");
+    const mara = await profile("mara-new");
+    const programme = freshProgramme();
+    const rule = await ruleFor(mara.browser, programme);
+    const [planned] = await until(
+      () => scheduledOf(programme),
+      (rows) => rows.length === 1,
+    );
+    await ruleFor(jonas.browser, programme, "Jonas only new", { onlyNew: true });
+    expect(await recordByHand(jonas.browser, programme)).toBe(planned?.id);
+
+    // Taken over by that rule, the next planning would drop what Jonas recorded by hand.
+    expect((await mara.browser.request("DELETE", `/api/rules/${rule.id}`)).status).toBe(204);
     expect(await scheduledOf(programme)).toEqual([
       { id: planned?.id, ruleId: null, owners: [{ userId: jonas.id, addedBy: null }] },
     ]);

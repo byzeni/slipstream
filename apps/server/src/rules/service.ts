@@ -45,6 +45,7 @@ import {
   type Instant,
   matcherEquals,
   matcherProblems,
+  marksNewAirings,
   matchRule,
   padRange,
   planRecordings,
@@ -52,6 +53,7 @@ import {
   RecordingId,
   type Rule,
   RuleId,
+  takesAiring,
   type User,
   UserId,
   whatConditions,
@@ -59,7 +61,14 @@ import {
 import { collectionProblems } from "../collections/service.ts";
 import { ServerConfig } from "../config.ts";
 import { Db, type Transaction } from "../db/client.ts";
-import { collections, episodeHistory, recordingOwners, recordings, rules } from "../db/schema.ts";
+import {
+  collections,
+  episodeHistory,
+  programmes,
+  recordingOwners,
+  recordings,
+  rules,
+} from "../db/schema.ts";
 import { EventBus } from "../events.ts";
 import { Guide } from "../guide/service.ts";
 import { loadViewer, requireMayRecord, seesChannel } from "../household/viewer.ts";
@@ -109,6 +118,7 @@ const ruleColumns = (rule: Rule) => ({
   retention: rule.retention,
   collectionId: rule.collectionId ?? null,
   skipRepeats: rule.skipRepeats,
+  onlyNew: rule.onlyNew ?? false,
   offerDeclined: rule.offerDeclined,
 });
 
@@ -326,9 +336,11 @@ const makeRules = Effect.gen(function* () {
             matches.map((match) => ({ ...match.programme, labels: [], ruleId: draft.id })),
           )
         : undefined;
+      const marksNew = marksNewAirings(matches, upcoming);
       return {
         matches,
         ...(offer === undefined ? {} : { offer }),
+        ...(marksNew === undefined ? {} : { marksNew }),
       } satisfies RulePreview;
     });
 
@@ -394,13 +406,22 @@ const makeRules = Effect.gen(function* () {
           .orderBy(rules.createdAt)).map(toRule);
         // A rule only schedules guide programmes, so its recordings carry the airing's id.
         const { programmeId } = recording;
+        // Its new mark is the guide's; a recording does not carry it.
+        const [listing] =
+          programmeId === undefined
+            ? []
+            : yield* tx
+                .select({ isNew: programmes.isNew })
+                .from(programmes)
+                .where(eq(programmes.id, programmeId));
         const next =
           programmeId === undefined
             ? undefined
             : candidates.find(
                 (candidate) =>
+                  takesAiring(candidate, { isNew: listing?.isNew ?? false }) &&
                   matchRule(candidate, { ...recording, id: programmeId }, config.timeZone) !==
-                  undefined,
+                    undefined,
               );
         yield* tx
           .update(recordings)

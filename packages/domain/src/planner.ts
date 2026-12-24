@@ -16,7 +16,7 @@ import type { ChannelId, RecordingId, RuleId, UserId } from "./ids.ts";
 import type { Programme } from "./programme.ts";
 import { isRecorded, type Recording } from "./recording.ts";
 import { rerunState } from "./rerun.ts";
-import { matchRule, type Rule } from "./rule.ts";
+import { matchRule, type Rule, takesAiring } from "./rule.ts";
 import { epochMs, type Instant, padRange, span, type TimeRange } from "./time.ts";
 
 /*
@@ -38,15 +38,16 @@ export interface PlannedRecording {
 
 /**
  * Why a rule does not record a programme it matches: the same airing is already scheduled
- * ("Same airing as a scheduled recording"), the guide lists it twice, or the owner already has
- * the episode ("Already recorded · Sun 22, 15:00"). The planner and the API's rule preview say it
- * the same way.
+ * ("Same airing as a scheduled recording"), the guide lists it twice, the owner already has the
+ * episode ("Already recorded · Sun 22, 15:00"), or the rule takes new airings only and the guide
+ * does not mark this one. The planner and the API's rule preview say it the same way.
  */
 export const RuleMatchSkip = Schema.TaggedUnion({
   SameAiring: {},
   DuplicateEntry: {},
   /** `of`: the copy (or history row) of the episode that made it a repeat. */
   Repeat: { of: RepeatRef },
+  NotNew: {},
 }).annotate({ identifier: "RuleMatchSkip" });
 export type RuleMatchSkip = typeof RuleMatchSkip.Type;
 
@@ -102,7 +103,8 @@ const byStart = (a: { readonly start: Instant }, b: { readonly start: Instant })
 
 /**
  * Runs every rule over the guide and returns what to schedule (§5.2). A programme several rules
- * match is planned once, with the padded ranges merged to the widest; duplicates of existing
+ * match is planned once, with the padded ranges merged to the widest; an airing not marked as new
+ * is skipped first, as `NotNew`, for each rule set to `onlyNew`; duplicates of existing
  * recordings and duplicate guide entries are skipped and reported. Each matching rule set to
  * `skipRepeats` decides on its own whether its owner already has the episode (an existing copy
  * they see, an airing planned earlier in this run, or their history) and skips it as `Repeat`;
@@ -125,7 +127,13 @@ export const planRecordings = (
     context.history ?? [],
   );
   for (const programme of sortedProgrammes) {
-    const matches = rules.flatMap((rule) => matchRule(rule, programme, context.timeZone) ?? []);
+    const matches = rules
+      .flatMap((rule) => matchRule(rule, programme, context.timeZone) ?? [])
+      .filter(({ rule }) => {
+        if (takesAiring(rule, programme)) return true;
+        skipped.push({ programme, ruleId: rule.id, reason: { _tag: "NotNew" } });
+        return false;
+      });
     const first = matches[0];
     if (first === undefined) continue;
     const candidate: ExistingRecording = { ...programme, programmeId: programme.id };

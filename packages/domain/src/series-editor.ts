@@ -11,6 +11,7 @@ import { describeExtraTime, type ExtraTimeDefaults, type ExtraTimeHint } from ".
 import { type GroupPath, type PathLabels, renderSegment } from "./grouping.ts";
 import type { ChannelId, CollectionId } from "./ids.ts";
 import { emptyMatcher, matcherProblems } from "./matcher.ts";
+import type { Programme } from "./programme.ts";
 import type { Retention } from "./recording.ts";
 import type { RuleMatchSkip } from "./planner.ts";
 import { type RepeatKind, repeatKind } from "./repeats.ts";
@@ -99,6 +100,38 @@ export const keepKinds: ReadonlyArray<KeepKind> = [
   "KeepDays",
 ];
 
+/** What "Episodes" offers: the ones you don't have yet (the default), new airings only, or all. */
+export type EpisodeChoice = "missing" | "new" | "every";
+
+/** The rule fields each choice saves. "New airings only" also skips episodes you already have. */
+const episodeFields = {
+  missing: { skipRepeats: true, onlyNew: false },
+  new: { skipRepeats: true, onlyNew: true },
+  every: { skipRepeats: false, onlyNew: false },
+} as const satisfies Record<EpisodeChoice, Pick<Rule, "skipRepeats" | "onlyNew">>;
+
+/** Every choice, in the order the editor offers them. */
+export const episodeChoices: ReadonlyArray<EpisodeChoice> = ["missing", "new", "every"];
+
+/** The choice a saved rule stands for. */
+export const episodeChoice = (rule: Pick<Rule, "skipRepeats" | "onlyNew">): EpisodeChoice =>
+  rule.onlyNew === true ? "new" : rule.skipRepeats ? "missing" : "every";
+
+/**
+ * Whether the guide marks new airings on the channels of these matches; undefined when nothing
+ * matches. Where it marks none, "New airings only" would record nothing.
+ */
+export const marksNewAirings = (
+  matches: ReadonlyArray<{ readonly programme: Programme }>,
+  programmes: ReadonlyArray<Programme>,
+): boolean | undefined => {
+  if (matches.length === 0) return undefined;
+  const channels = new Set(matches.map((match) => match.programme.channelId));
+  return programmes.some(
+    (programme) => programme.isNew === true && channels.has(programme.channelId),
+  );
+};
+
 /**
  * A series recording while someone edits it. Everything the editor does not show (duration
  * limits, the export template) rides along from the rule it started from, so saving never drops
@@ -117,8 +150,7 @@ export interface SeriesDraft {
   readonly keep: KeepKind;
   readonly keepCount: number;
   readonly padding: Padding | undefined;
-  /** "Only episodes you don't have yet" (true, the default) or "Every airing". */
-  readonly skipRepeats: boolean;
+  readonly episodes: EpisodeChoice;
   readonly collectionId: CollectionId | undefined;
   readonly base: RuleDraft | undefined;
 }
@@ -159,7 +191,7 @@ export const newDraft = (seed: DraftSeed = {}): SeriesDraft => ({
   keep: "KeepAll",
   keepCount: 3,
   padding: undefined,
-  skipRepeats: true,
+  episodes: "missing",
   collectionId: undefined,
   base: undefined,
 });
@@ -185,7 +217,7 @@ export const draftFromRule = (rule: Rule): SeriesDraft => {
           ? rule.retention.days
           : rule.retention.count,
     padding: rule.padding,
-    skipRepeats: rule.skipRepeats,
+    episodes: episodeChoice(rule),
     collectionId: rule.collectionId,
     base: input,
   };
@@ -250,7 +282,7 @@ export const toRuleInput = (draft: SeriesDraft, fallback: Padding): RuleDraft =>
       afterMinutes: clampPaddingMinutes(padding.afterMinutes),
     },
     retention: retention(draft.keep, draft.keepCount),
-    skipRepeats: draft.skipRepeats,
+    ...episodeFields[draft.episodes],
     ...(draft.collectionId === undefined ? {} : { collectionId: draft.collectionId }),
   };
 };
@@ -262,14 +294,14 @@ export const toRuleInput = (draft: SeriesDraft, fallback: Padding): RuleDraft =>
  */
 export const toRuleUpdate = (
   draft: SeriesDraft,
-  initial: Pick<SeriesDraft, "skipRepeats">,
+  initial: Pick<SeriesDraft, "episodes">,
   fallback: Padding,
 ): RuleUpdate => {
-  const { skipRepeats, ...input } = toRuleInput(draft, fallback);
+  const { skipRepeats: _skip, onlyNew: _new, ...input } = toRuleInput(draft, fallback);
   return {
     ...input,
     collectionId: input.collectionId ?? null,
-    ...(skipRepeats === initial.skipRepeats ? {} : { skipRepeats }),
+    ...(draft.episodes === initial.episodes ? {} : episodeFields[draft.episodes]),
   };
 };
 
@@ -516,22 +548,25 @@ export const goesToView = <C extends Pick<Collection, "id" | "name" | "follows">
 
 /**
  * How many of the preview's matches get recorded: all but the episodes the owner already has or
- * has scheduled. The same airing scheduled by hand or by another series recording still is.
+ * has scheduled and the airings not marked as new. The same airing scheduled by hand or by another
+ * series recording still is.
  */
 export const recordedCount = (
   matches: ReadonlyArray<{ readonly skip?: RuleMatchSkip | undefined }>,
-): number => matches.filter((match) => match.skip?._tag !== "Repeat").length;
+): number =>
+  matches.filter((match) => match.skip?._tag !== "Repeat" && match.skip?._tag !== "NotNew").length;
 
 /**
  * How a preview row is marked when the series recording would not record it itself (§3.2),
  * before it is put in words (`seriesSkipMark` in i18n): the same airing as a scheduled recording
  * (said only for a new draft: a saved one scheduled most of its matches itself), a guide entry
- * listed twice, or an episode the owner already has or has scheduled, with when, in the
- * household's zone. `state` is how every client phrases that copy (`repeatKind`).
+ * listed twice, an airing not marked as new, or an episode the owner already has or has scheduled,
+ * with when, in the household's zone. `state` is how every client phrases that copy (`repeatKind`).
  */
 export type SkipMarkParts =
   | { readonly kind: "same" }
   | { readonly kind: "duplicate" }
+  | { readonly kind: "not-new" }
   | {
       readonly kind: "repeat";
       readonly state: RepeatKind;
@@ -550,6 +585,8 @@ export const skipMarkParts = (
       return options.isNew ? { kind: "same" } : undefined;
     case "DuplicateEntry":
       return { kind: "duplicate" };
+    case "NotNew":
+      return { kind: "not-new" };
     case "Repeat": {
       const parts = localParts(skip.of.start, options.timeZone);
       return {

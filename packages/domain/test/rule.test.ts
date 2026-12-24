@@ -295,6 +295,31 @@ describe("planning with repeats (§5.2)", () => {
     expect(planned.map((item) => item.programme.id)).toEqual([tatortOnOne.id]);
   });
 
+  it("records only airings the guide marks as new for a rule set to New airings only", () => {
+    const onlyNew = { ...tatortFor(kim), onlyNew: true };
+    const { planned, skipped } = plan(
+      [onlyNew],
+      [tatortSunday, { ...tatortOnOne, isNew: true }],
+      [],
+    );
+    expect(planned.map((item) => item.programme.id)).toEqual([tatortOnOne.id]);
+    expect(skipped).toEqual([
+      { programme: tatortSunday, ruleId: onlyNew.id, reason: { _tag: "NotNew" } },
+    ]);
+  });
+
+  it("leaves out a new airing of an episode the owner has, and decides per rule", () => {
+    const onlyNew = { ...tatortFor(kim), onlyNew: true };
+    const again = { ...tatortOnOne, isNew: true };
+    expect(plan([onlyNew], [again], [recorded(tatortSunday)]).skipped).toMatchObject([
+      { reason: { _tag: "Repeat" } },
+    ]);
+    const jonass = tatortFor(jonas);
+    expect(plan([onlyNew, jonass], [tatortSunday], []).planned).toMatchObject([
+      { ruleIds: [jonass.id] },
+    ]);
+  });
+
   it("plans an episode twice in the window once, at its earliest airing", () => {
     const kims = tatortFor(kim);
     const { planned, skipped } = plan([kims], [tatortOnOne, tatortSunday], []);

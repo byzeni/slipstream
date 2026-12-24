@@ -247,6 +247,9 @@ describe("source mapping", () => {
     assert.deepStrictEqual(row?.episode, { season: 2026, episode: 22 });
     assert.deepStrictEqual(row?.originalAirDate, { year: 2026, month: 11, day: 22 });
     assert.isTrue(row?.repeat);
+    assert.isFalse(row?.isNew);
+    assert.isTrue(programmeRow("s1", { ...programme, isNew: true })?.isNew);
+    assert.isTrue(programmeRow("s1", { ...programme, premiere: true })?.isNew);
     assert.isUndefined(programmeRow("s1", { ...programme, stop: undefined }));
     assert.notStrictEqual(programmeId("s1", "ard.de", 1), programmeId("s2", "ard.de", 1));
   });

@@ -131,6 +131,7 @@ export const series = defineArea({
     series_preview_now: "recording now",
     series_skip_same: "Same airing as a scheduled recording",
     series_skip_duplicate: "Listed twice in the guide",
+    series_skip_not_new: "Not marked new",
     series_skip_recorded: (p: { day: Weekday; date: number; time: string }) =>
       `Already recorded · ${weekdayAbbrEn[p.day]} ${p.date}, ${p.time}`,
     series_skip_scheduled: (p: { day: Weekday; date: number; time: string }) =>
@@ -158,8 +159,13 @@ export const series = defineArea({
     series_problem_duration: "The shortest length is longer than the longest.",
     series_problem_generic:
       "The server didn't accept this series recording. Check the fields marked above.",
-    series_episodes_new: "New episodes only",
+    series_episodes_missing: "Episodes you don't have yet",
+    series_episodes_missing_help: "Any age. Skips ones you already recorded.",
+    series_episodes_new: "New airings only",
+    series_episodes_new_help: "Only what the guide marks as new.",
+    series_episodes_new_unmarked: "Your guide doesn't mark new airings here.",
     series_episodes_every: "All airings",
+    series_episodes_every_help: "Everything, repeats included.",
     series_history: (p: { count: number }, f: F) =>
       f.plural(p.count, {
         one: "# deleted episode won't be recorded again",
@@ -267,6 +273,7 @@ export const series = defineArea({
     series_preview_now: "wird gerade aufgenommen",
     series_skip_same: "Dieselbe Ausstrahlung wie eine geplante Aufnahme",
     series_skip_duplicate: "Steht doppelt im Programm",
+    series_skip_not_new: "Nicht als neu markiert",
     series_skip_recorded: (p) =>
       `Schon aufgenommen am ${weekdayAbbrDe[p.day]} ${p.date}, ${p.time}`,
     series_skip_scheduled: (p) => `Schon geplant am ${weekdayAbbrDe[p.day]} ${p.date}, ${p.time}`,
@@ -293,8 +300,13 @@ export const series = defineArea({
     series_problem_duration: "Die kürzeste Länge ist länger als die längste.",
     series_problem_generic:
       "Der Server hat diese Serienaufnahme nicht angenommen. Prüfe die markierten Felder.",
-    series_episodes_new: "Nur neue Folgen",
+    series_episodes_missing: "Folgen, die du noch nicht hast",
+    series_episodes_missing_help: "Egal wie alt. Lässt schon aufgenommene aus.",
+    series_episodes_new: "Nur neue Ausstrahlungen",
+    series_episodes_new_help: "Nur, was das Programm als neu markiert.",
+    series_episodes_new_unmarked: "Dein Programm markiert hier keine neuen Ausstrahlungen.",
     series_episodes_every: "Alle Ausstrahlungen",
+    series_episodes_every_help: "Alles, auch Wiederholungen.",
     series_history: (p, f) =>
       f.plural(p.count, {
         one: "# gelöschte Folge wird nicht erneut aufgenommen",

@@ -16,6 +16,7 @@ import {
   CollectionId,
   epochMs,
   groupRecording,
+  marksNewAirings,
   padRange,
   type Programme,
   type Rule,
@@ -25,7 +26,7 @@ import { mockTimeZone } from "./fixtures.ts";
 import { checkMatcher, draftRule, type MockContext, notFound } from "./context.ts";
 import { accessOf } from "./household.ts";
 import { scheduleForRule } from "./schedule.ts";
-import { matchesOffer, offerFor, planForRule, resolveLinked } from "./series.ts";
+import { matchesOffer, offerFor, planForRule, planningWindow, resolveLinked } from "./series.ts";
 
 /**
  * The mock's `rules` group: series recordings, their preview, the collection offer, grouping and
@@ -201,7 +202,12 @@ export const rulesGroup = (ctx: MockContext) => {
                   matches.map((match) => match.programme),
                 )
               : undefined;
-          return { matches, ...(offer === undefined ? {} : { offer }) };
+          const marksNew = marksNewAirings(matches, planningWindow(data, from));
+          return {
+            matches,
+            ...(offer === undefined ? {} : { offer }),
+            ...(marksNew === undefined ? {} : { marksNew }),
+          };
         }),
       )
       .handle("offer", ({ params }) =>

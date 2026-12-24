@@ -34,6 +34,7 @@ const f1: Rule = {
   collectionId: CollectionId.make("formel-1"),
   createdAt: DateTime.makeUnsafe(Date.UTC(2026, 9, 2)),
   skipRepeats: true,
+  onlyNew: false,
   offerDeclined: false,
 };
 const fallback = { beforeMinutes: 2, afterMinutes: 10 };
@@ -45,11 +46,17 @@ describe("series recording drafts", () => {
   });
 
   it("starts on only episodes you don't have yet, and keeps a saved choice", () => {
-    expect(newDraft().skipRepeats).toBe(true);
-    expect(toRuleInput({ ...newDraft(), name: "x" }, fallback).skipRepeats).toBe(true);
-    const every = { ...f1, skipRepeats: false };
-    expect(draftFromRule(every).skipRepeats).toBe(false);
-    expect(toRuleInput(draftFromRule(every), fallback).skipRepeats).toBe(false);
+    expect(newDraft().episodes).toBe("missing");
+    const { onlyNew: _unset, ...older } = f1;
+    expect(draftFromRule(older).episodes).toBe("missing");
+    for (const [episodes, fields] of [
+      ["missing", { skipRepeats: true, onlyNew: false }],
+      ["new", { skipRepeats: true, onlyNew: true }],
+      ["every", { skipRepeats: false, onlyNew: false }],
+    ] as const) {
+      expect(draftFromRule({ ...f1, ...fields }).episodes).toBe(episodes);
+      expect(toRuleInput({ ...newDraft(), episodes }, fallback)).toMatchObject(fields);
+    }
   });
 
   it("sends the episode choice in a PATCH only when it changed", () => {
@@ -57,8 +64,9 @@ describe("series recording drafts", () => {
     const renamed = toRuleUpdate({ ...initial, name: "Renamed" }, initial, fallback);
     expect(renamed.name).toBe("Renamed");
     expect("skipRepeats" in renamed).toBe(false);
-    const every = toRuleUpdate({ ...initial, skipRepeats: false }, initial, fallback);
-    expect(every.skipRepeats).toBe(false);
+    expect("onlyNew" in renamed).toBe(false);
+    const every = toRuleUpdate({ ...initial, episodes: "every" }, initial, fallback);
+    expect(every).toMatchObject({ skipRepeats: false, onlyNew: false });
     // Automatic is an explicit null: an absent key would keep the old collection.
     expect(toRuleUpdate({ ...initial, collectionId: undefined }, initial, fallback)).toMatchObject({
       collectionId: null,

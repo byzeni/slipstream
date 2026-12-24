@@ -63,11 +63,19 @@ describe("the series editor's preview (recording model §3.2)", () => {
     expect(skipMarkParts({ _tag: "DuplicateEntry" }, { isNew: false, timeZone: berlin })).toEqual({
       kind: "duplicate",
     });
+    expect(skipMarkParts({ _tag: "NotNew" }, { isNew: false, timeZone: berlin })).toEqual({
+      kind: "not-new",
+    });
   });
 
   it("counts what gets recorded: not the episodes already there", () => {
     expect(
-      recordedCount([{}, { skip: { _tag: "SameAiring" } }, { skip: repeatOf("completed") }]),
+      recordedCount([
+        {},
+        { skip: { _tag: "SameAiring" } },
+        { skip: repeatOf("completed") },
+        { skip: { _tag: "NotNew" } },
+      ]),
     ).toBe(2);
   });
 

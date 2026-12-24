@@ -10,12 +10,14 @@ export function RadioRow({
   onSelect,
   label,
   help,
+  disabled = false,
 }: {
   name: string;
   checked: boolean;
   onSelect: () => void;
   label: string;
   help?: string;
+  disabled?: boolean;
 }) {
   return (
     // The whole row is the target: the native radio is kept for keyboard and assistive tech, and
@@ -25,6 +27,7 @@ export function RadioRow({
         type="radio"
         name={name}
         checked={checked}
+        disabled={disabled}
         onChange={onSelect}
         className="peer sr-only"
       />
@@ -32,7 +35,7 @@ export function RadioRow({
         aria-hidden="true"
         className="mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full border-2 border-line-2 peer-checked:border-brand peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus peer-disabled:opacity-60 after:size-2 after:rounded-full after:bg-brand after:opacity-0 after:content-[''] peer-checked:after:opacity-100"
       />
-      <span className="grid min-w-0 gap-0.5">
+      <span className="grid min-w-0 gap-0.5 peer-disabled:text-fg-3">
         <span className="font-[550]">{label}</span>
         {help === undefined ? null : <span className="text-[12.5px] text-fg-3">{help}</span>}
       </span>

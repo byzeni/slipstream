@@ -71,10 +71,25 @@ export const seriesKeepKindLabel = (kind: KeepKind): string => {
   }
 };
 
+/** What "Episodes" offers, in words: each choice and what it means. */
+export const seriesEpisodesText = (
+  choice: "missing" | "new" | "every",
+): { readonly label: string; readonly help: string } => {
+  switch (choice) {
+    case "missing":
+      return { label: m.series_episodes_missing(), help: m.series_episodes_missing_help() };
+    case "new":
+      return { label: m.series_episodes_new(), help: m.series_episodes_new_help() };
+    case "every":
+      return { label: m.series_episodes_every(), help: m.series_episodes_every_help() };
+  }
+};
+
 /** A preview row's skip mark as the domain works it out (`skipMarkParts`). */
 type SkipParts =
   | { readonly kind: "same" }
   | { readonly kind: "duplicate" }
+  | { readonly kind: "not-new" }
   | {
       readonly kind: "repeat";
       readonly state: "scheduled" | "deleted" | "recorded";
@@ -100,6 +115,8 @@ export const seriesSkipMark = (parts: SkipParts): SeriesSkipMark => {
       return { kind: "note", text: m.series_skip_same() };
     case "duplicate":
       return { kind: "note", text: m.series_skip_duplicate() };
+    case "not-new":
+      return { kind: "left-out", text: m.series_skip_not_new() };
     case "repeat": {
       const when = {
         day: parts.day,

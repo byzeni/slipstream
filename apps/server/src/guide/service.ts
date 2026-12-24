@@ -39,6 +39,7 @@ export const toProgramme = (row: ProgrammeRow, channelId: string): Programme => 
   ...opt("originalAirDate", row.originalAirDate),
   repeat: row.repeat,
   live: row.live,
+  ...(row.isNew ? { isNew: true } : {}),
   ...opt("imageUrl", row.imageUrl),
   ...opt("onlineImageUrl", row.onlineImageUrl),
 });
@@ -73,12 +74,13 @@ const toEntry = (row: EntryRow, channelId: string): GuideEntry => ({
 
 /**
  * The columns planning reads: an entry's plus what identifies an episode and matches a rule
- * (description, original air date); no pictures.
+ * (description, original air date, the new mark); no pictures.
  */
 const airingColumns = {
   ...entryColumns,
   description: programmes.description,
   originalAirDate: programmes.originalAirDate,
+  isNew: programmes.isNew,
 };
 type AiringRow = { readonly [K in keyof typeof airingColumns]: ProgrammeRow[K] };
 
@@ -87,6 +89,7 @@ const toAiring = (row: AiringRow, channelId: string): Programme => ({
   ...toEntry(row, channelId),
   ...opt("description", row.description),
   ...opt("originalAirDate", row.originalAirDate),
+  ...(row.isNew ? { isNew: true } : {}),
 });
 
 const SEARCH_LIMIT = 100;

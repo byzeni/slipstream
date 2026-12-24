@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm";
 import { startFakeSource, type RunningFakeSource } from "@slipstream/fake-source";
 import { channelNumberLabel } from "@slipstream/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sources, sourceStreams } from "../src/db/schema.ts";
+import { programmes as programmeRows, sources, sourceStreams } from "../src/db/schema.ts";
 import { Browser, startTestServer, type TestServer } from "./harness.ts";
 
 let server: TestServer;
@@ -533,6 +533,35 @@ describe("rules and recordings", () => {
       expect(Date.parse(match.range.end) - Date.parse(match.programme.end)).toBe(120_000);
       expect(match.skip).toBeUndefined();
     }
+  });
+
+  it("previews New airings only by the guide's marks, and says when it has none", async () => {
+    interface Preview {
+      readonly marksNew?: boolean;
+      readonly matches: ReadonlyArray<{ programme: Programme; skip?: { _tag: string } }>;
+    }
+    const preview = async () =>
+      (
+        await admin.request("POST", "/api/rules/preview", {
+          rule: { ...weatherRule(), onlyNew: true },
+        })
+      ).json as Preview;
+    const unmarked = await preview();
+    expect(unmarked.marksNew).toBe(false);
+    expect(unmarked.matches.every((match) => match.skip?._tag === "NotNew")).toBe(true);
+
+    const marked = unmarked.matches[1]!.programme.id;
+    const mark = (isNew: boolean) =>
+      server.run(
+        server.db.write.update(programmeRows).set({ isNew }).where(eq(programmeRows.id, marked)),
+      );
+    await mark(true);
+    const after = await preview();
+    expect(after.marksNew).toBe(true);
+    expect(
+      after.matches.filter((match) => match.skip === undefined).map((match) => match.programme.id),
+    ).toEqual([marked]);
+    await mark(false);
   });
 
   it("refuses a rule that would match the whole guide", async () => {

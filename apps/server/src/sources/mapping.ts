@@ -178,6 +178,7 @@ export const programmeRow = (
     originalAirDate: parseXmltvDate(programme.date) ?? null,
     repeat: programme.previouslyShown,
     live: programme.live,
+    isNew: programme.isNew || programme.premiere,
     imageUrl: isHttpUrl(programme.icon) ? programme.icon : null,
   };
 };

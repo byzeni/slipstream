@@ -20,7 +20,7 @@ import {
   toRuleInput,
   toRuleUpdate,
 } from "@slipstream/domain";
-import { m, pathLabels } from "@slipstream/i18n";
+import { m, pathLabels, seriesEpisodesText } from "@slipstream/i18n";
 import { problemOf } from "~/api/errors.ts";
 import { useQueries } from "~/api/hooks.ts";
 import { useDeleteRule, useSaveRule } from "~/api/mutations.ts";
@@ -243,7 +243,7 @@ export function SeriesEditor({ initial, data }: { initial: SeriesDraft; data: Ed
               summary={[
                 m.rec_early_value({ minutes: extra.padding.beforeMinutes }),
                 m.rec_late_value({ minutes: extra.padding.afterMinutes }),
-                draft.skipRepeats ? m.series_episodes_new() : m.series_episodes_every(),
+                seriesEpisodesText(draft.episodes).label,
                 collections.find((collection) => collection.id === draft.collectionId)?.name ??
                   m.series_automatic(),
               ].join(" · ")}
@@ -254,6 +254,7 @@ export function SeriesEditor({ initial, data }: { initial: SeriesDraft; data: Ed
                 update={update}
                 ruleId={rule?.id}
                 history={data.history}
+                marksNew={preview.data?.marksNew}
               />
               <GoesToSection
                 draft={draft}

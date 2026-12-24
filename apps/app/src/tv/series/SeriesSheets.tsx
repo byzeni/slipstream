@@ -1,5 +1,12 @@
-import { type KeepKind, keepKinds, type Padding, stepPaddingMinutes } from "@slipstream/domain";
-import { formatters, m, seriesKeepKindLabel } from "@slipstream/i18n";
+import {
+  type EpisodeChoice,
+  episodeChoices,
+  type KeepKind,
+  keepKinds,
+  type Padding,
+  stepPaddingMinutes,
+} from "@slipstream/domain";
+import { formatters, m, seriesEpisodesText, seriesKeepKindLabel } from "@slipstream/i18n";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useTheme } from "../../theme/theme.ts";
@@ -51,30 +58,31 @@ const SheetTitle = ({ text }: { readonly text: string }) => {
   );
 };
 
-/** "New episodes only" or "All airings" (`skipRepeats`); a pick closes the sheet. */
+/** Which episodes it records (`episodeChoices`); a pick closes the sheet. */
 export const EpisodesSheet = ({
-  skipRepeats,
+  value,
   onPick,
   onClose,
 }: {
-  readonly skipRepeats: boolean;
-  readonly onPick: (skipRepeats: boolean) => void;
+  readonly value: EpisodeChoice;
+  readonly onPick: (episodes: EpisodeChoice) => void;
   readonly onClose: () => void;
 }) => (
   <Sheet label={m.series_section_episodes()} onClose={onClose}>
     <SheetTitle text={m.series_section_episodes()} />
-    <OptionRow
-      title={m.series_episodes_new()}
-      selected={skipRepeats}
-      preferredFocus={skipRepeats}
-      onPress={() => onPick(true)}
-    />
-    <OptionRow
-      title={m.series_episodes_every()}
-      selected={!skipRepeats}
-      preferredFocus={!skipRepeats}
-      onPress={() => onPick(false)}
-    />
+    {episodeChoices.map((episodes) => {
+      const { label, help } = seriesEpisodesText(episodes);
+      return (
+        <OptionRow
+          key={episodes}
+          title={label}
+          hint={help}
+          selected={episodes === value}
+          preferredFocus={episodes === value}
+          onPress={() => onPick(episodes)}
+        />
+      );
+    })}
   </Sheet>
 );
 

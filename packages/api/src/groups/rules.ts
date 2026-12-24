@@ -43,6 +43,11 @@ export const RulePreview = Schema.Struct({
    * collection (`collectionOffer`); only for callers who may create collections.
    */
   offer: Schema.optionalKey(CollectionOffer),
+  /**
+   * Whether the guide marks new airings on the matches' channels (`marksNewAirings`); absent when
+   * nothing matches.
+   */
+  marksNew: Schema.optionalKey(Schema.Boolean),
 }).annotate({ identifier: "RulePreview" });
 export type RulePreview = typeof RulePreview.Type;
 
