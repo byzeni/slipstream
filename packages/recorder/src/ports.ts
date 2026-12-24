@@ -191,6 +191,8 @@ export interface StreamCandidate {
   readonly priority: number;
   readonly userAgent?: string | undefined;
   readonly headers?: Readonly<Record<string, string>> | undefined;
+  /** It comes straight from a TV tuner (`InputOptions.tuner`). */
+  readonly tuner?: boolean | undefined;
   /**
    * Redacts this stream's credentials (in its URL, or configured for its source) from text
    * ffmpeg printed about it. Applied to every log line and error before it is emitted.

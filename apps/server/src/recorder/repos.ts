@@ -605,6 +605,7 @@ export const LineupLive = Layer.effect(
               url,
               priority: link.priority,
               ...request,
+              ...(source.config._tag === "HdHomeRun" ? { tuner: true } : {}),
               redact: (text: string) => redactSecrets(text, secrets),
             },
           ]);

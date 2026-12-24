@@ -128,6 +128,10 @@ describe("feedProgressLine", () => {
 describe("arguments", () => {
   it("adds network options only for network inputs", () => {
     expect(inputArgs({ url: "/tmp/x.ts" })).toEqual(["-i", "/tmp/x.ts"]);
+    // A tuner sends one programme: ffmpeg need not look for others.
+    expect(inputArgs({ url: "http://box/v11.1", tuner: true }).join(" ")).toMatch(
+      /-scan_all_pmts 0 -i http:\/\/box\/v11\.1$/,
+    );
     expect(
       inputArgs({
         url: "http://tv.local/1.ts",

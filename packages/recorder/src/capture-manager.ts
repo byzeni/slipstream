@@ -689,6 +689,7 @@ const makeCaptureManager = Effect.fnUntraced(function* (options: CaptureManagerO
           url: stream.url,
           ...(stream.userAgent === undefined ? {} : { userAgent: stream.userAgent }),
           ...(stream.headers === undefined ? {} : { headers: stream.headers }),
+          ...(stream.tuner === undefined ? {} : { tuner: stream.tuner }),
           ...(options.segmentSeconds === undefined
             ? {}
             : { segmentSeconds: options.segmentSeconds }),

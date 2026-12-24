@@ -17,6 +17,11 @@ export interface InputOptions {
   readonly headers?: Readonly<Record<string, string>>;
   /** Network read/write timeout; ffmpeg gives up on a silent socket after this. Default 15 s. */
   readonly ioTimeoutMs?: number;
+  /**
+   * The stream comes straight from a TV tuner: one MPEG-TS programme, sent in real time. ffmpeg
+   * then stops looking for more programmes once it knows this one, instead of reading for 5 s.
+   */
+  readonly tuner?: boolean;
 }
 
 /**
@@ -46,6 +51,7 @@ export const inputArgs = (input: InputOptions): Array<string> => {
       args.push("-headers", headers.map(([name, value]) => `${name}: ${value}\r\n`).join(""));
     }
   }
+  if (input.tuner === true) args.push("-scan_all_pmts", "0");
   args.push("-i", input.url);
   return args;
 };

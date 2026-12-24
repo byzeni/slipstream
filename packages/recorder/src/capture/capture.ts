@@ -154,7 +154,8 @@ interface RunContext {
 const runOnce = (ctx: RunContext): Effect.Effect<RunOutcome, never, Scope.Scope> =>
   Effect.gen(function* () {
     const { options, emit } = ctx;
-    const segmentSeconds = options.segmentSeconds ?? 6;
+    // Playback waits for the first segment, which a tuner takes as long to send as it lasts.
+    const segmentSeconds = options.segmentSeconds ?? (options.tuner === true ? 1 : 6);
     const stallTimeoutMs = options.stallTimeoutMs ?? Math.max(20_000, segmentSeconds * 4000);
     const pollIntervalMs = options.pollIntervalMs ?? 250;
     const prefix = `r${pad(ctx.runIndex, 4)}`;
