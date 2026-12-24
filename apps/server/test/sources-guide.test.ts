@@ -188,6 +188,31 @@ describe("sources", () => {
     }
   });
 
+  it("accepts an HDHomeRun and says when nothing like one answers", async () => {
+    const result = await admin.request("POST", "/api/sources/test", {
+      ...sourceInput(),
+      config: { _tag: "HdHomeRun", deviceUrl: fake.url },
+      headers: {},
+    });
+    expect(result.status).toBe(502);
+    expect(result.json).toMatchObject({ _tag: "SourceFailed", reason: "httpError" });
+
+    // A playlist source turns into one when its address is saved that way.
+    const lineup = await admin.request("POST", "/api/sources", {
+      ...sourceInput(),
+      config: { _tag: "M3u", playlistUrl: `${fake.url}/lineup.m3u` },
+      headers: {},
+    });
+    const { id } = lineup.json as { id: string };
+    const changed = await admin.request("PATCH", `/api/sources/${id}`, {
+      config: { _tag: "HdHomeRun", deviceUrl: fake.url },
+    });
+    expect(changed.json).toMatchObject({
+      config: { _tag: "HdHomeRun", deviceUrl: { url: expect.stringContaining(fake.url) } },
+    });
+    expect((await admin.request("DELETE", `/api/sources/${id}`)).status).toBe(204);
+  });
+
   it("reports a playlist past the size limit as too large", async () => {
     // Announces a body far past the 50 MB playlist limit and never sends it.
     const huge = createServer((_request, response) => {

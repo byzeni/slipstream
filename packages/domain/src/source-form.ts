@@ -80,12 +80,35 @@ export const addressField = (
     ? { initial: stored?.url ?? "", writeOnly: false }
     : { initial: "", writeOnly: true };
 
+/**
+ * True when the playlist field holds an HDHomeRun's address instead: just the device, or its own
+ * lineup, and no guide address, since its guide comes with it.
+ */
+const isDeviceAddress = (form: Pick<SourceDraft, "playlist" | "guide">): boolean =>
+  form.guide.trim() === "" &&
+  /^https?:\/\/[^/?#\s]+(?:\/(?:lineup\.(?:m3u|json|xml))?)?$/iu.test(form.playlist.trim());
+
+/** The config the form's addresses stand for. */
+const configOf = (form: Pick<SourceDraft, "playlist" | "guide">) => {
+  const playlist = form.playlist.trim();
+  const guide = form.guide.trim();
+  return isDeviceAddress(form)
+    ? ({ _tag: "HdHomeRun", deviceUrl: playlist.replace(/\/(?:lineup\.\w+)?$/iu, "") } as const)
+    : ({
+        _tag: "M3u",
+        playlistUrl: playlist,
+        ...(guide === "" ? {} : { guideUrl: guide }),
+      } as const);
+};
+
 /** The form as it opens: empty for a new source, else the source as stored. */
 export const sourceDraftOf = (source: SourceView | undefined): SourceDraft => {
   const config = source?.config._tag === "M3u" ? source.config : undefined;
   return {
     name: source?.name ?? "",
-    playlist: addressField(config?.playlistUrl).initial,
+    playlist: addressField(
+      source?.config._tag === "HdHomeRun" ? source.config.deviceUrl : config?.playlistUrl,
+    ).initial,
     guide: addressField(config?.guideUrl).initial,
     limit: source?.maxStreams === undefined ? "" : String(source.maxStreams),
     kept: source?.keptForRecordings === undefined ? "" : String(source.keptForRecordings),
@@ -93,17 +116,13 @@ export const sourceDraftOf = (source: SourceView | undefined): SourceDraft => {
   };
 };
 
-/** A new M3U + XMLTV source from the form (refreshing every 6 h, duplicates removed). */
+/** A new source from the form: M3U + XMLTV, or an HDHomeRun by its address (refreshing every 6 h, duplicates removed). */
 export const sourceInput = (draft: SourceDraft): SourceInput => {
   const maxStreams = draftCount(draft.limit, 1);
   const kept = draftCount(draft.kept, 0);
   return {
     name: draft.name.trim(),
-    config: {
-      _tag: "M3u",
-      playlistUrl: draft.playlist.trim(),
-      ...(draft.guide.trim() === "" ? {} : { guideUrl: draft.guide.trim() }),
-    },
+    config: configOf(draft),
     refreshIntervalMinutes: 360,
     ...(maxStreams === undefined ? {} : { maxStreams }),
     ...(kept === undefined || kept === 0 ? {} : { keptForRecordings: kept }),
@@ -142,8 +161,10 @@ export const sourceEdit = (source: SourceView, form: SourceDraft): SourceUpdate 
       ? {}
       : { autoAddNew: form.autoAddNew }),
   };
+  if (source.config._tag === "HdHomeRun") return { ...base, config: configOf(form) };
   if (source.config._tag !== "M3u") return base;
   const guideStored = addressField(source.config.guideUrl);
+  if (isDeviceAddress(form) && !guideStored.writeOnly) return { ...base, config: configOf(form) };
   const playlist = form.playlist.trim();
   const guide = form.guide.trim();
   let guideUrl: string | null | undefined;

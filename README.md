@@ -78,7 +78,7 @@ web app and an Android app for phones and Android TV.
 
 Slipstream is early, pre-1.0 software under active development. Expect breaking changes, read
 the [release notes](https://github.com/byzeni/slipstream/releases) and back up `/config` before
-updating. Xtream Codes, HDHomeRun and single-URL sources, exporting recordings to files,
+updating. Xtream Codes and single-URL sources, exporting recordings to files,
 and on-the-fly transcoding are designed but not implemented.
 
 ## Getting started

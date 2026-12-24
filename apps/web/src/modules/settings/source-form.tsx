@@ -92,7 +92,7 @@ export function SourceForm({
         htmlFor={`${formId}-playlist`}
         {...(playlistStored?.writeOnly === true && source?.config._tag === "M3u"
           ? { hint: m.source_url_keep_hint({ url: source.config.playlistUrl.url }) }
-          : {})}
+          : { hint: m.source_playlist_hint() })}
         {...errorProp(shown(errors.playlist))}
       >
         <Input

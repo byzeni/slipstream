@@ -27,9 +27,9 @@ export const toRewriteRules = (cleanup: GuideCleanup): Array<RewriteRule> =>
     replacement: rewrite.replacement,
   }));
 
-/** Adapter settings for an M3U source. */
+/** Adapter settings for an M3U source, or for an HDHomeRun by its address. */
 export const adapterConfig = (
-  config: Extract<SourceConfig, { readonly _tag: "M3u" }>,
+  config: Omit<Extract<SourceConfig, { readonly _tag: "M3u" }>, "_tag">,
   source: Pick<Source, "userAgent" | "headers" | "secretHeaders" | "guideCleanup">,
 ): M3uXmltvConfig => ({
   playlistUrl: config.playlistUrl,

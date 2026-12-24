@@ -220,6 +220,7 @@ function SourceStep({
         reserve
         label={m.source_playlist_url()}
         htmlFor="setup-playlist"
+        hint={m.source_playlist_hint()}
         {...shown(errors.playlist)}
       >
         <Input

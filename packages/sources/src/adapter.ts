@@ -11,6 +11,7 @@ import {
 } from "effect/http";
 import { cleanGuide, compileRewrites, RewriteRule, type CleanupReport } from "./cleanup.ts";
 import { mayReceiveHeaders, stripUrl } from "./credentials.ts";
+import { DeviceInfo, deviceGuide, devicePlaylist, Lineup } from "./hdhomerun.ts";
 import { parseM3u, type M3uPlaylist } from "./m3u.ts";
 import {
   collectXmltv,
@@ -363,14 +364,14 @@ const makeAdapter = Effect.gen(function* () {
       }),
     );
 
-  const fetchPlaylist = (config: M3uXmltvConfig): Effect.Effect<M3uPlaylist, SourceError> => {
-    const { timeout, retry, maxPlaylistBytes } = settings(config);
-    const url = config.playlistUrl;
+  /** A whole text body, within the source's playlist limit and timeout. */
+  const fetchText = (config: M3uXmltvConfig, url: string): Effect.Effect<string, SourceError> => {
+    const { timeout, maxPlaylistBytes } = settings(config);
     const exceeded = () => tooLarge(url, "playlist", maxPlaylistBytes);
     return Effect.gen(function* () {
       const response = yield* open(config, url);
       yield* checkDeclaredLength(response, maxPlaylistBytes, exceeded);
-      const text = yield* readText(
+      return yield* readText(
         response.stream.pipe(Stream.mapError(transportError(url))),
         maxPlaylistBytes,
         exceeded,
@@ -380,6 +381,13 @@ const makeAdapter = Effect.gen(function* () {
           orElse: () => Effect.fail(timeoutError(url, "playlist")()),
         }),
       );
+    });
+  };
+
+  const fetchPlaylist = (config: M3uXmltvConfig): Effect.Effect<M3uPlaylist, SourceError> => {
+    const url = config.playlistUrl;
+    return Effect.gen(function* () {
+      const text = yield* fetchText(config, url);
       const playlist = parseM3u(text);
       if (playlist.entries.length === 0) {
         const looksLikeHtml = /^\s*<(?:!doctype|html)/i.test(text);
@@ -392,8 +400,30 @@ const makeAdapter = Effect.gen(function* () {
         });
       }
       return playlist;
-    }).pipe(Effect.retry(retry));
+    }).pipe(Effect.retry(settings(config).retry));
   };
+
+  /** A JSON answer of an HDHomeRun, checked against `schema`. */
+  const fetchDeviceJson = <A>(
+    config: M3uXmltvConfig,
+    url: string,
+    schema: Schema.ConstraintDecoder<A>,
+  ): Effect.Effect<A, SourceError> =>
+    fetchText(config, url).pipe(
+      Effect.retry(settings(config).retry),
+      Effect.flatMap((text) =>
+        Schema.decodeUnknownEffect(Schema.fromJsonString(schema))(text).pipe(
+          Effect.mapError(
+            () =>
+              new SourceError({
+                reason: "invalid-playlist",
+                message: `${stripUrl(url)} did not answer like an HDHomeRun`,
+                url: stripUrl(url),
+              }),
+          ),
+        ),
+      ),
+    );
 
   /**
    * The guide's events as its body arrives. Not retried here: the caller retries the whole
@@ -473,6 +503,29 @@ const makeAdapter = Effect.gen(function* () {
 
   return {
     fetchPlaylist,
+    /**
+     * An HDHomeRun's channels and guide, from its address (`config.playlistUrl`). The guide comes
+     * from HDHomeRun's own service, with a key the device hands out and changes: it is read anew
+     * on every refresh and never stored.
+     */
+    refreshHdHomeRun: (
+      config: M3uXmltvConfig,
+      guideApi = "https://api.hdhomerun.com/api/xmltv",
+    ): Effect.Effect<SourceSnapshot, SourceError> =>
+      Effect.gen(function* () {
+        const at = (path: string) => new URL(path, config.playlistUrl).href;
+        const lineup = yield* fetchDeviceJson(config, at("/lineup.json"), Lineup);
+        const { DeviceAuth } = yield* fetchDeviceJson(config, at("/discover.json"), DeviceInfo);
+        // Without `guideUrl` in the config the source's own headers stay with the device.
+        const guide = yield* fetchGuideFrom(
+          config,
+          `${guideApi}?DeviceAuth=${encodeURIComponent(DeviceAuth)}`,
+        );
+        return {
+          playlist: devicePlaylist(lineup, guide.channels),
+          guide: { ...guide, ...deviceGuide(lineup, guide) },
+        };
+      }),
     /** Downloads, parses and cleans the guide, retrying the whole download on failure. */
     fetchGuide: (config: M3uXmltvConfig, playlist?: M3uPlaylist) =>
       resolveGuideUrl(config, playlist).pipe(Effect.flatMap((url) => fetchGuideFrom(config, url))),

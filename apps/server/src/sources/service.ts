@@ -116,7 +116,7 @@ const toFailure = (error: SourceError) => {
 const validate = (input: typeof SourceInput.Type) =>
   Effect.gen(function* () {
     const problems: Array<InputProblem> = [];
-    if (input.config._tag !== "M3u") {
+    if (input.config._tag !== "M3u" && input.config._tag !== "HdHomeRun") {
       problems.push({ path: "config._tag", code: "unsupportedSourceType" });
     }
     // Credentials in plain headers would show in every admin view; they belong in secretHeaders.
@@ -282,10 +282,14 @@ const makeSources = Effect.gen(function* () {
       ? adapter
           .refresh(adapterConfig(source.config, source))
           .pipe(Effect.mapError((error) => toFailure(error)))
-      : Effect.fail({
-          error: new SourceFailed({ reason: "invalidPlaylist" }),
-          health: "unreachable" as const,
-        });
+      : source.config._tag === "HdHomeRun"
+        ? adapter
+            .refreshHdHomeRun(adapterConfig({ playlistUrl: source.config.deviceUrl }, source))
+            .pipe(Effect.mapError((error) => toFailure(error)))
+        : Effect.fail({
+            error: new SourceFailed({ reason: "invalidPlaylist" }),
+            health: "unreachable" as const,
+          });
 
   /**
    * Stores one refresh: streams upserted, guide replaced. The first refresh of a small playlist

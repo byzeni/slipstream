@@ -60,6 +60,38 @@ describe("source form", () => {
     ).toMatchObject({ autoAddNew: false });
   });
 
+  it("takes an HDHomeRun by its address alone", () => {
+    const device = { _tag: "HdHomeRun", deviceUrl: "http://10.0.0.5" };
+    for (const playlist of [
+      "http://10.0.0.5",
+      " http://10.0.0.5/ ",
+      "http://10.0.0.5/lineup.m3u",
+    ]) {
+      expect(sourceInput({ ...draft, playlist }).config).toEqual(device);
+    }
+    expect(
+      sourceInput({ ...draft, playlist: "http://10.0.0.5", guide: "http://a/g.xml" }).config,
+    ).toMatchObject({ _tag: "M3u" });
+
+    // A playlist source without a guide becomes one when it is saved again.
+    const lineup: SourceView = {
+      ...stored,
+      config: {
+        _tag: "M3u",
+        playlistUrl: { url: "http://10.0.0.5/lineup.m3u", hasCredentials: false },
+      },
+    };
+    expect(sourceEdit(lineup, sourceDraftOf(lineup)).config).toEqual(device);
+    const saved: SourceView = {
+      ...stored,
+      config: { _tag: "HdHomeRun", deviceUrl: { url: "http://10.0.0.5", hasCredentials: false } },
+    };
+    expect(sourceDraftOf(saved).playlist).toBe("http://10.0.0.5");
+    expect(
+      sourceEdit(saved, { ...sourceDraftOf(saved), playlist: "http://10.0.0.6" }).config,
+    ).toEqual({ ...device, deviceUrl: "http://10.0.0.6" });
+  });
+
   it("keeps the stored playlist and removes an emptied guide on edit", () => {
     expect(sourceEdit(stored, { ...sourceDraftOf(stored), guide: "", kept: "1" })).toEqual({
       name: "TV",

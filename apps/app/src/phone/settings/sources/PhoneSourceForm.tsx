@@ -175,7 +175,7 @@ const SourceFormBody = ({ source }: { readonly source: SourceView | undefined })
           hint={
             playlistStored?.writeOnly === true && source?.config._tag === "M3u"
               ? m.source_url_keep_hint({ url: source.config.playlistUrl.url })
-              : undefined
+              : m.source_playlist_hint()
           }
           error={shown(errors.playlist)}
         />
