@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ZerNico/slipstream/actions/workflows/ci.yml"><img src="https://github.com/ZerNico/slipstream/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/ZerNico/slipstream/actions/workflows/docker.yml"><img src="https://github.com/ZerNico/slipstream/actions/workflows/docker.yml/badge.svg" alt="Docker"></a>
-  <a href="https://github.com/ZerNico/slipstream/releases/latest"><img src="https://img.shields.io/github/v/release/ZerNico/slipstream?include_prereleases&sort=semver" alt="Latest release"></a>
+  <a href="https://github.com/byzeni/slipstream/actions/workflows/ci.yml"><img src="https://github.com/byzeni/slipstream/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/byzeni/slipstream/actions/workflows/docker.yml"><img src="https://github.com/byzeni/slipstream/actions/workflows/docker.yml/badge.svg" alt="Docker"></a>
+  <a href="https://github.com/byzeni/slipstream/releases/latest"><img src="https://img.shields.io/github/v/release/byzeni/slipstream?include_prereleases&sort=semver" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0"></a>
 </p>
 
@@ -77,19 +77,19 @@ web app and an Android app for phones and Android TV.
 ## Status
 
 Slipstream is early, pre-1.0 software under active development. Expect breaking changes, read
-the [release notes](https://github.com/ZerNico/slipstream/releases) and back up `/config` before
+the [release notes](https://github.com/byzeni/slipstream/releases) and back up `/config` before
 updating. Xtream Codes, HDHomeRun and single-URL sources, exporting recordings to files,
 and on-the-fly transcoding are designed but not implemented.
 
 ## Getting started
 
-Docker Compose is the way to run it. The image, `ghcr.io/zernico/slipstream`, contains the
+Docker Compose is the way to run it. The image, `ghcr.io/byzeni/slipstream`, contains the
 server, the web app and a pinned ffmpeg, for amd64 and arm64. No clone needed: fetch the compose
 file and start it.
 
 ```sh
 mkdir slipstream && cd slipstream
-curl -fsSLO https://raw.githubusercontent.com/ZerNico/slipstream/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/byzeni/slipstream/main/docker-compose.yml
 docker compose up -d
 ```
 
@@ -98,7 +98,7 @@ Or write a minimal one yourself:
 ```yaml
 services:
   slipstream:
-    image: ghcr.io/zernico/slipstream:latest
+    image: ghcr.io/byzeni/slipstream:latest
     ports:
       - "8080:8080"
     environment:
@@ -146,7 +146,7 @@ setup and backups.
 - **Web:** served by the server at its own address. Works on desktop and phone, and can be
   installed as a PWA.
 - **Android phone and Android TV:** one app for both. Download the APK from the
-  [Releases page](https://github.com/ZerNico/slipstream/releases) and install it on your phone or
+  [Releases page](https://github.com/byzeni/slipstream/releases) and install it on your phone or
   TV (on a TV, for example with a downloader app or `adb install`); it runs on arm64, 32-bit ARM
   and x86_64 devices. It finds servers on the local network, and a TV signs in by scanning a QR
   code with your phone. When the server is updated, the app offers to update itself to the

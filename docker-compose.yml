@@ -17,7 +17,7 @@ name: slipstream
 x-image: &image
   # `latest` is the newest release; pin a version (e.g. `0.1.0`) to update deliberately, or use
   # `edge` for the main branch.
-  image: ghcr.io/zernico/slipstream:latest
+  image: ghcr.io/byzeni/slipstream:latest
   # build: .
   # image: slipstream:local
 

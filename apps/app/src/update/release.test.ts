@@ -15,7 +15,7 @@ import {
 
 afterEach(() => setLocale("en"));
 
-const base = "https://github.com/ZerNico/slipstream/releases/download/v0.1.13";
+const base = "https://github.com/byzeni/slipstream/releases/download/v0.1.13";
 const apk = { url: `${base}/slipstream-0.1.13.apk`, checksumsUrl: `${base}/SHA256SUMS.txt` };
 const answer = {
   version: "0.1.13",

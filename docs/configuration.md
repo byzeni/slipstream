@@ -10,7 +10,7 @@ Slipstream has two layers of configuration:
 
 ## Docker
 
-The image is published as `ghcr.io/zernico/slipstream` for `linux/amd64` and `linux/arm64`:
+The image is published as `ghcr.io/byzeni/slipstream` for `linux/amd64` and `linux/arm64`:
 `latest` is the newest release, `X.Y.Z` an exact release, `X.Y` the newest patch of a minor
 version, `edge` the main branch and `sha-<commit>` one commit of it. The system page shows the
 version the image was built as (an `edge` build reads like `0.1.0-edge+1a2b3c4`).
@@ -122,7 +122,7 @@ where they differ from running the server directly.
 | `SLIPSTREAM_FREE_SPACE_FLOOR_GB` | `20`                                                      | Free space to keep on the cache. Below it, live TV buffers shrink first, then retention runs early. Running recordings are never cut                                                                                                                                             |
 | `SLIPSTREAM_MDNS`                | `true` [`false`]                                          | Announce `_slipstream._tcp` on the local network so the Android app finds the server. In Docker this only works with host networking; see [Finding the server on the network](#finding-the-server-on-the-network)                                                                |
 | `SLIPSTREAM_STARTUP_CHECKS`      | `true`                                                    | Run the ffmpeg self-check and hardware encoder detection in the background at startup                                                                                                                                                                                            |
-| `SLIPSTREAM_RELEASES_URL`        | `https://github.com/ZerNico/slipstream/releases/download` | Where clients download the release that matches this server, laid out like a GitHub release: `<url>/v<version>/slipstream-<version>.apk` with `<url>/v<version>/SHA256SUMS.txt`. Set it for a fork or your own builds; see [Updating the Android app](#updating-the-android-app) |
+| `SLIPSTREAM_RELEASES_URL`        | `https://github.com/byzeni/slipstream/releases/download` | Where clients download the release that matches this server, laid out like a GitHub release: `<url>/v<version>/slipstream-<version>.apk` with `<url>/v<version>/SHA256SUMS.txt`. Set it for a fork or your own builds; see [Updating the Android app](#updating-the-android-app) |
 
 ## Updating the Android app
 

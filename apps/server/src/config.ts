@@ -117,7 +117,7 @@ export interface RecorderTuning {
 }
 
 /** Where the project's releases are, unless `SLIPSTREAM_RELEASES_URL` says otherwise. */
-export const DEFAULT_RELEASES_BASE_URL = "https://github.com/ZerNico/slipstream/releases/download";
+export const DEFAULT_RELEASES_BASE_URL = "https://github.com/byzeni/slipstream/releases/download";
 
 /** Default free-space floor: 20 GiB. */
 export const DEFAULT_FREE_SPACE_FLOOR_BYTES = 20 * 1024 ** 3;

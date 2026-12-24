@@ -15,7 +15,7 @@ export const systemGroup = (ctx: MockContext) => {
       .handle("clientRelease", () =>
         Effect.sync(() => {
           const { version } = data.system;
-          const base = `https://github.com/ZerNico/slipstream/releases/download/v${version}`;
+          const base = `https://github.com/byzeni/slipstream/releases/download/v${version}`;
           return {
             version,
             minimumVersion: MINIMUM_CLIENT_VERSION,

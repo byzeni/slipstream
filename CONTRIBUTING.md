@@ -195,7 +195,7 @@ zizmor.
    (`expo.version`, the app's versionName); a test keeps them equal. Commit to main.
 2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0` (`v0.2.0-rc.1` for a prerelease).
 3. `release.yml` creates a draft release with generated notes, runs CI, pushes the image as
-   `ghcr.io/zernico/slipstream:0.2.0` and attaches `slipstream-0.2.0.apk` and `SHA256SUMS.txt`.
+   `ghcr.io/byzeni/slipstream:0.2.0` and attaches `slipstream-0.2.0.apk` and `SHA256SUMS.txt`.
 4. Check the draft, rewrite the notes and publish it. `promote.yml` then points `latest` and `0.2`
    at that image (and `1` once there is a 1.x). Prereleases move none of them.
 

@@ -334,7 +334,7 @@ describe("system", () => {
     // The same version the system page shows, so a release bump needs no change here.
     const version = serverVersion();
     expect(version).toMatch(/^\d+\.\d+\.\d+/u);
-    const base = `https://github.com/ZerNico/slipstream/releases/download/v${version}`;
+    const base = `https://github.com/byzeni/slipstream/releases/download/v${version}`;
     expect(await response.json()).toEqual({
       version,
       minimumVersion: MINIMUM_CLIENT_VERSION,

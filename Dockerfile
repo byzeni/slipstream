@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Slipstream in one image: the server, the built web app and a pinned jellyfin-ffmpeg 8.
-# Releases are published as ghcr.io/zernico/slipstream (.github/workflows/docker.yml).
+# Releases are published as ghcr.io/byzeni/slipstream (.github/workflows/docker.yml).
 #   docker build -t slipstream .
 #   docker run -p 8080:8080 -v slipstream-config:/config -v slipstream-data:/data slipstream
 # Bootstrap settings are SLIPSTREAM_* environment variables (docs/configuration.md); the
