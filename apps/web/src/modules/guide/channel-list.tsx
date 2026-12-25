@@ -126,7 +126,7 @@ function ChannelRow({
       aria-label={m.guide_watch_channel_live({ channel: channel.name })}
       className="row-span-2 flex min-w-0 flex-col items-center gap-1 text-[14px] font-semibold coarse:min-h-11 md:row-span-1 md:flex-row md:gap-3"
     >
-      <Sk className="hidden w-4 flex-none text-[12px] text-fg-3 tabular-nums md:block" chars={1}>
+      <Sk className="hidden w-8 flex-none text-[12px] text-fg-3 tabular-nums md:block" chars={1}>
         {channelNumberLabel(channel)}
       </Sk>
       <ChannelLogo

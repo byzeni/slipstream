@@ -606,7 +606,7 @@ function GridRowView({
             compact ? "gap-2 pr-2 pl-2.5" : "gap-3 pr-3 pl-3.5",
           )}
         >
-          <Sk className="w-4 flex-none text-[12px] text-fg-3 tabular-nums" chars={1}>
+          <Sk className="w-8 flex-none text-[12px] text-fg-3 tabular-nums" chars={1}>
             {channelNumberLabel(channel)}
           </Sk>
           <ChannelLogo
