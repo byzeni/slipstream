@@ -511,8 +511,13 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
     const timer = setInterval(() => {
       const at = Date.now();
       setNow(at);
-      // A paused phone player keeps its controls up.
-      setControls((current) => tickControls(current, at, !isTV && pausedRef.current));
+      // An open sheet keeps the controls behind it up: once they hide, the TV's focus leaves the
+      // sheet for the picture. A paused phone player keeps its controls too.
+      setControls((current) =>
+        optionsOpenRef.current
+          ? keepControls(current, at)
+          : tickControls(current, at, !isTV && pausedRef.current),
+      );
     }, 500);
     return () => clearInterval(timer);
   }, [isTV]);
