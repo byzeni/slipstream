@@ -98,6 +98,13 @@ test.describe("Record while watching live", () => {
     // What the capture held before the press is part of the recording.
     expect(await playlistStart(page, entry.id)).toBeLessThan(pressedAt - 10_000);
 
+    // The recording stops while it is watched at live: the channel goes on.
+    await api(page).post(`/api/recordings/${entry.id}/stop`, {});
+    await expect(page).toHaveURL(new RegExp(`/watch/live/${channelId}`, "u"), { timeout: 45_000 });
+    await expect(
+      page.locator("[data-player] [data-readout]:not([data-loading])").first(),
+    ).toBeVisible({ timeout: 30_000 });
+
     await page.goto("/recordings");
     // A film is behind "Films" in the default view.
     await page.getByRole("button", { name: "By date", exact: true }).click();

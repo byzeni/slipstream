@@ -1,7 +1,7 @@
 import { DateTime } from "effect";
 import { describe, expect, it } from "vitest";
 import { ChannelId, ProgrammeId, RecordingId } from "../src/ids.ts";
-import { playTargetFor } from "../src/playback.ts";
+import { carriesOnLive, playTargetFor } from "../src/playback.ts";
 import type { RecordingState } from "../src/recording.ts";
 import { MINUTE } from "../src/time.ts";
 
@@ -147,5 +147,13 @@ describe("playTargetFor, a channel picked", () => {
       _tag: "Live",
       channelId,
     });
+  });
+});
+
+describe("carriesOnLive", () => {
+  it("goes on with the channel only right after the recording stopped", () => {
+    expect(carriesOnLive(after, after + 20_000)).toBe(true);
+    expect(carriesOnLive(after, after + 5 * MINUTE)).toBe(false);
+    expect(carriesOnLive(undefined, after)).toBe(false);
   });
 });

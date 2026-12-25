@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { DateTime } from "effect";
 import {
   bandsIn,
+  carriesOnLive,
   type ChannelId,
   epochMs,
   isPlayable,
@@ -48,12 +49,13 @@ const waiting = (back: "guide" | "recordings"): PlayerProps => ({
 
 /**
  * The player for a recording (`/watch/rec/$id`): a running recording on the wall clock with
- * its live edge, a finished one as a position of its length. Details offers Extend and Stop
- * while it records; the panel lists the other sessions of its group.
+ * its live edge, a finished one as a position of its length. Watched at live until it stops, it
+ * goes on with the live channel. Details offers Extend and Stop while it records; the panel lists the other sessions of its group.
  */
 export function RecordingPlayerPage({ id, search }: { id: RecordingId; search: RecordingSearch }) {
   const queries = useQueries();
   const overlay = useOverlay();
+  const navigate = useNavigate();
   const now = useNow(30_000);
   const recording = useQuery(queries.recording(id));
   const channels = useQuery(queries.channels());
@@ -75,6 +77,17 @@ export function RecordingPlayerPage({ id, search }: { id: RecordingId; search: R
     playing: entry,
   });
 
+  // When the recording stopped while it played here.
+  const running = entry?.state === "recording";
+  const stoppedAt = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!running) return;
+    stoppedAt.current = undefined;
+    return () => {
+      stoppedAt.current = Date.now();
+    };
+  }, [running]);
+
   if (recording.isError) {
     const offline = problemOf(recording.error)._tag === "Offline";
     return (
@@ -90,7 +103,6 @@ export function RecordingPlayerPage({ id, search }: { id: RecordingId; search: R
 
   const channelList = channels.data ?? [];
   const channel = channelList.find((candidate) => candidate.id === entry.channelId);
-  const running = entry.state === "recording";
   const playable = isPlayable(entry);
   const openProgramme = (programmeId: string) =>
     overlay.open({ kind: "sheet", name: "prog", arg: programmeId });
@@ -109,6 +121,14 @@ export function RecordingPlayerPage({ id, search }: { id: RecordingId; search: R
   const props: PlayerProps = {
     source: playable ? { _tag: "Recording", recordingId: entry.id } : undefined,
     start: recordingStart(entry, search, running),
+    onEnded: () => {
+      if (!carriesOnLive(stoppedAt.current, Date.now())) return;
+      void navigate({
+        to: "/watch/live/$channel",
+        params: { channel: entry.channelId },
+        replace: true,
+      });
+    },
     title: entry.title,
     subtitle: slotLine(channel?.name, epochMs(entry.start), epochMs(entry.end), { now, timeZone }),
     badge: running ? "recording" : entry.state === "incomplete" ? "incomplete" : undefined,

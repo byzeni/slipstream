@@ -1,6 +1,7 @@
 import {
   type AudioLanguagePreference,
   epochMs,
+  carriesOnLive,
   extendedEnd,
   extendPadding,
   holdSpeed,
@@ -71,6 +72,7 @@ import {
 } from "./controls.ts";
 import {
   parsePlayerParams,
+  playerParams,
   positionForInstant,
   type PlayerParams,
   rungOfTrack,
@@ -290,6 +292,15 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
   useEffect(() => {
     recordingStateRef.current = recordingState;
   }, [recordingState]);
+  // When the recording stopped while it played here.
+  const stoppedAt = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!recordingNow) return;
+    stoppedAt.current = undefined;
+    return () => {
+      stoppedAt.current = Date.now();
+    };
+  }, [recordingNow]);
   // Another playlist URL (another ladder) reloads the stream where playback was; live stays
   // live. The URL goes to the player with its `startPosition`: without one the playlist starts
   // at its beginning, which showed for a second before the seek back.
@@ -832,6 +843,14 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
           reloaded.current = true;
           setVideoSize(event.naturalSize);
           setVideoTracks(event.videoTracks);
+        }}
+        onEnd={() => {
+          // Watched at live until the recording stopped: the channel goes on.
+          if (channelOfTarget === undefined || !carriesOnLive(stoppedAt.current, Date.now()))
+            return;
+          router.setParams(
+            playerParams({ _tag: "Live", channelId: channelOfTarget, from: "live" }),
+          );
         }}
         onError={() => setFailed(true)}
       />

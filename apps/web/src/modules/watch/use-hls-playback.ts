@@ -123,6 +123,8 @@ export function useHlsPlayback(
   options: {
     /** Called when playing faster than real time reached live and the speed went back to 1×. */
     readonly onReachedLive?: () => void;
+    /** Called when playback reached the end of what there is. */
+    readonly onEnded?: (() => void) | undefined;
   } = {},
 ) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -146,6 +148,7 @@ export function useHlsPlayback(
   // Where the last load got to, as a wall-clock time, so a new src continues there.
   const continueRef = useRef<number | null>(null);
   const reachedLiveRef = useRef(options.onReachedLive);
+  const endedRef = useRef(options.onEnded);
   const rateRef = useRef(1);
   // The URL to load, read when a load starts.
   const srcRef = useRef(src);
@@ -155,6 +158,7 @@ export function useHlsPlayback(
   useEffect(() => {
     startRef.current = start;
     reachedLiveRef.current = options.onReachedLive;
+    endedRef.current = options.onEnded;
     srcRef.current = src;
   });
   // Only another playlist reloads; another token for the same one changes nothing.
@@ -234,6 +238,8 @@ export function useHlsPlayback(
       "loadedmetadata",
     ];
     for (const event of events) video.addEventListener(event, sample);
+    const onEnded = () => endedRef.current?.();
+    video.addEventListener("ended", onEnded);
     const timer = window.setInterval(sample, SAMPLE_MS);
 
     let hls: HlsJs | null = null;
@@ -313,6 +319,7 @@ export function useHlsPlayback(
       keepPausedRef.current = started && !failed && video.paused;
       window.clearInterval(timer);
       for (const event of events) video.removeEventListener(event, sample);
+      video.removeEventListener("ended", onEnded);
       hls?.destroy();
       hlsRef.current = null;
       video.removeAttribute("src");

@@ -143,6 +143,18 @@ export interface PlayTargetInput<A extends AiringRecording & Pick<Recording, "id
   readonly now: number;
 }
 
+/** How long after a recording stopped its viewer still counts as watching live. */
+const CARRY_ON_MS = 60_000;
+
+/**
+ * Whether playback goes on with the live channel when it reaches the end of a recording: only
+ * for someone who watched it at live while it recorded. The programme goes on, only the
+ * recording stopped. Who reaches the end later, or plays a finished recording, stays there.
+ * `stoppedAt` is when the player saw the recording stop, undefined if it did not.
+ */
+export const carriesOnLive = (stoppedAt: number | undefined, now: number): boolean =>
+  stoppedAt !== undefined && now - stoppedAt <= CARRY_ON_MS;
+
 /**
  * Resolves a pick in the guide, Home or the TV to what plays, the same on every client.
  *

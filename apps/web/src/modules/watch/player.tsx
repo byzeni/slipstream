@@ -96,6 +96,8 @@ export interface PlayerProps {
   /** What to play; undefined while the page loads or when there is nothing to play. */
   readonly source: PlaybackSource | undefined;
   readonly start: StartAt;
+  /** Playback reached the end of the source. */
+  readonly onEnded?: (() => void) | undefined;
   readonly title: string;
   readonly subtitle: string;
   readonly badge: "recording" | "live" | "incomplete" | undefined;
@@ -167,6 +169,7 @@ export function Player(props: PlayerProps) {
     onReachedLive: () => {
       osd.show(m.player_badge_live());
     },
+    onEnded: props.onEnded,
   });
   const rootRef = useRef<HTMLDivElement | null>(null);
   const readRowRef = useRef<HTMLDivElement | null>(null);
