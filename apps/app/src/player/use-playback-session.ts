@@ -58,6 +58,16 @@ const swapped = (ready: ReadySession, uri: string, session: PlaybackSession): Re
   startBitrate: startBitrate(session.rungs),
 });
 
+/** The longest a new session waits for the last one to end, ms. */
+const END_WAIT_MS = 3000;
+
+/**
+ * The last session being ended. The next one starts after it: on a source with every stream in
+ * use, switching channels needs the stream the old channel is letting go. An answer that takes
+ * longer than {@link END_WAIT_MS} is not waited for.
+ */
+let ending: Promise<unknown> = Promise.resolve();
+
 /**
  * Starts a playback session for `target` (POST /playback/sessions with this device's
  * capabilities and whether it is on mobile data) and ends it when the player closes, so the
@@ -96,10 +106,14 @@ export const usePlaybackSession = (
     let closed = false;
     let started: ReadySession["id"] | undefined;
     const end = (id: ReadySession["id"]) => {
-      runAction(apiActions.endPlayback(id)).catch(() => undefined);
+      ending = Promise.race([
+        runAction(apiActions.endPlayback(id)).catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, END_WAIT_MS)),
+      ]);
     };
     const playlist = (session: PlaybackSession) => resolveServerUrl(baseUrl, session.playlistUrl);
-    currentNetwork()
+    ending
+      .then(currentNetwork)
       .then((network) =>
         runAction(
           startSession(
