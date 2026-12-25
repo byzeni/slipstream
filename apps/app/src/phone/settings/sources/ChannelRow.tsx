@@ -1,4 +1,4 @@
-import type { Channel } from "@slipstream/domain";
+import { type Channel, channelNumberLabel } from "@slipstream/domain";
 import { m } from "@slipstream/i18n";
 import { Pressable, Text, View } from "react-native";
 import { useTheme } from "../../../theme/theme.ts";
@@ -82,7 +82,7 @@ export const ChannelRow = ({
           fontVariant: ["tabular-nums"],
         }}
       >
-        {channel.number === undefined ? "" : String(channel.number)}
+        {channelNumberLabel(channel)}
       </Text>
       <ChannelLogo name={channel.name} logoUrl={channel.logoUrl} size={CHANNEL_LOGO_EM * em} />
       <View style={{ flex: 1, gap: 0.15 * em }}>

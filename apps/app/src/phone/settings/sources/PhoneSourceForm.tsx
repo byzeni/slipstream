@@ -6,6 +6,7 @@ import {
   sourceDraftProblems,
   sourceEdit,
   sourceInput,
+  usesSourceNumbers,
   type SourceView,
   hasStreamsToPick,
 } from "@slipstream/domain";
@@ -204,6 +205,24 @@ const SourceFormBody = ({ source }: { readonly source: SourceView | undefined })
               keyboardType="number-pad"
             />
           </View>
+        </View>
+        <View style={{ marginHorizontal: -em, paddingBottom: 0.8 * em }}>
+          <SwitchRow
+            title={m.source_own_numbers()}
+            value={usesSourceNumbers(draft)}
+            onChange={(useSourceNumbers) => set({ useSourceNumbers })}
+          />
+          <Text
+            style={{
+              marginTop: -0.3 * em,
+              paddingHorizontal: em,
+              fontFamily: fonts.fUi,
+              fontSize: 0.85 * em,
+              color: colors.fg3,
+            }}
+          >
+            {m.source_own_numbers_hint()}
+          </Text>
         </View>
         <View style={{ marginHorizontal: -em, paddingBottom: 0.8 * em }}>
           <SwitchRow

@@ -65,6 +65,11 @@ export const Source = Schema.Struct({
    * Add new streams on refresh when their group already has added streams. Absent means off.
    */
   autoAddNew: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Its channels keep the numbers the source gives them ("2.1" too), set again on every refresh;
+   * a number another channel holds is left to that one. Absent means off.
+   */
+  useSourceNumbers: Schema.optionalKey(Schema.Boolean),
   /** When an admin last went through its streams; streams first seen later are new. */
   reviewedAt: Schema.optionalKey(Instant),
 }).annotate({ identifier: "Source" });

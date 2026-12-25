@@ -40,6 +40,7 @@ export const sourceFromRow = (box: SecretBox["Service"], row: SourceRow) =>
       health: row.health,
       ...opt("lastRefreshAt", row.lastRefreshAt === null ? null : toInstant(row.lastRefreshAt)),
       autoAddNew: row.autoAddNew,
+      useSourceNumbers: row.useSourceNumbers,
       ...opt("reviewedAt", row.reviewedAt === null ? null : toInstant(row.reviewedAt)),
     } satisfies Source;
   }).pipe(Effect.orDie);

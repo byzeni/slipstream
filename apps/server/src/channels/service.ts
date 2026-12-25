@@ -108,14 +108,22 @@ const applyNumbers = (tx: Transaction, changes: ReadonlyArray<NumberChange>) =>
   Effect.forEach(
     changes,
     (change) =>
-      tx.update(channels).set({ number: change.number }).where(eq(channels.id, change.id)),
+      tx
+        .update(channels)
+        .set({ number: change.number, subNumber: null })
+        .where(eq(channels.id, change.id)),
     { discard: true },
   );
 
 /** The live lineup as numbering sees it, read inside the transaction. */
 const numbering = (tx: Transaction) =>
   tx
-    .select({ id: channels.id, name: channels.name, number: channels.number })
+    .select({
+      id: channels.id,
+      name: channels.name,
+      number: channels.number,
+      subNumber: channels.subNumber,
+    })
     .from(channels)
     .where(liveChannel)
     .pipe(
@@ -124,6 +132,7 @@ const numbering = (tx: Transaction) =>
           id: ChannelId.make(row.id),
           name: row.name,
           ...opt("number", row.number),
+          ...opt("subNumber", row.subNumber),
         })),
       ),
     );
@@ -347,6 +356,7 @@ const makeChannels = Effect.gen(function* () {
           id: newId(),
           name: input.name,
           number: null,
+          subNumber: null,
           logoUrl: input.logoUrl ?? null,
           guideChannelId: input.guideChannelId ?? null,
           favourite: input.favourite,
@@ -374,6 +384,7 @@ const makeChannels = Effect.gen(function* () {
           ...row,
           name: patch.name ?? row.name,
           number: number === row.number || number === null ? number : row.number,
+          subNumber: number === null ? null : row.subNumber,
           logoUrl: "logoUrl" in patch ? (patch.logoUrl ?? null) : row.logoUrl,
           guideChannelId:
             "guideChannelId" in patch ? (patch.guideChannelId ?? null) : row.guideChannelId,
@@ -755,8 +766,8 @@ const makeChannels = Effect.gen(function* () {
         );
         const ordered = [...byId.values()].toSorted((a, b) =>
           guideChannelOrder(
-            { name: a.name, ...opt("number", a.number) },
-            { name: b.name, ...opt("number", b.number) },
+            { name: a.name, ...opt("number", a.number), ...opt("subNumber", a.row.subNumber) },
+            { name: b.name, ...opt("number", b.number), ...opt("subNumber", b.row.subNumber) },
           ),
         );
         const suggestions = mergeSuggestions(
@@ -791,6 +802,7 @@ const makeChannels = Effect.gen(function* () {
                   id: shown.id,
                   name: shown.name,
                   ...opt("number", shown.number ?? null),
+                  ...opt("subNumber", shown.subNumber ?? null),
                   ...opt("logoUrl", shown.logoUrl ?? null),
                   streams: channel.streams,
                 },

@@ -4,6 +4,7 @@ import { ChannelId } from "../src/ids.ts";
 import {
   channelMark,
   displayChannelName,
+  channelNumberLabel,
   guideChannelOrder,
   onAirNow,
   visibleChannels,
@@ -75,6 +76,23 @@ describe("visibleChannels", () => {
       "ZDF",
       "arte",
     ]);
+  });
+});
+
+const numbered = (number: number, subNumber?: number) => ({
+  name: "x",
+  number,
+  ...(subNumber === undefined ? {} : { subNumber }),
+});
+
+describe("broadcast channel numbers", () => {
+  it("read and sort as 2, 2.1, 2.10, 11.1", () => {
+    expect(
+      [numbered(11, 1), numbered(2, 10), numbered(5000), numbered(2, 1), numbered(2)]
+        .toSorted(guideChannelOrder)
+        .map(channelNumberLabel),
+    ).toEqual(["2", "2.1", "2.10", "11.1", "5000"]);
+    expect(channelNumberLabel({})).toBe("");
   });
 });
 

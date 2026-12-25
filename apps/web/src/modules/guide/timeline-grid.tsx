@@ -16,6 +16,7 @@ import {
   cellsInView,
   type Channel,
   channelMark,
+  channelNumberLabel,
   displayChannelName,
   epochMs,
   type GridView,
@@ -606,7 +607,7 @@ function GridRowView({
           )}
         >
           <Sk className="w-4 flex-none text-[12px] text-fg-3 tabular-nums" chars={1}>
-            {channel.number === undefined ? "" : String(channel.number)}
+            {channelNumberLabel(channel)}
           </Sk>
           <ChannelLogo
             mark={channelMark(channel.name)}

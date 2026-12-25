@@ -1,4 +1,4 @@
-import type { Channel, Programme } from "@slipstream/domain";
+import { type Channel, channelNumberLabel, type Programme } from "@slipstream/domain";
 import { m, pathLabels } from "@slipstream/i18n";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
@@ -237,7 +237,7 @@ export const PhoneSearch = () => {
                     meta={
                       channel.number === undefined
                         ? m.player_watch_live()
-                        : `${channel.number} · ${m.player_watch_live()}`
+                        : `${channelNumberLabel(channel)} · ${m.player_watch_live()}`
                     }
                     onPress={() => {
                       const params = channelTarget(channel, entries, now);

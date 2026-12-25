@@ -58,6 +58,9 @@ export const streamPicker = defineArea({
     picker_quality_sd: "SD",
     source_auto_add: "Add new streams automatically",
     source_auto_add_hint: "New streams in groups you added become channels on the next refresh.",
+    source_own_numbers: "Use the source's channel numbers",
+    source_own_numbers_hint:
+      "Its channels keep their own numbers, like 2.1. A number another channel has stays with that one.",
   },
   de: {
     picker_title: "Sender auswählen",
@@ -102,6 +105,9 @@ export const streamPicker = defineArea({
     picker_quality_fhd: "FHD",
     picker_quality_hd: "HD",
     picker_quality_sd: "SD",
+    source_own_numbers: "Sendernummern der Quelle verwenden",
+    source_own_numbers_hint:
+      "Ihre Sender behalten ihre eigenen Nummern, etwa 2.1. Eine Nummer, die ein anderer Sender hat, bleibt bei diesem.",
     source_auto_add: "Neue Streams automatisch hinzufügen",
     source_auto_add_hint:
       "Neue Streams in Gruppen, die du hinzugefügt hast, werden beim nächsten Aktualisieren zu Sendern.",

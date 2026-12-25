@@ -181,6 +181,15 @@ describe("channel numbers", () => {
     ChannelId,
   ];
 
+  it("leaves 2.1 alone when another channel takes 2, and makes 2.1 whole when it moves", () => {
+    const channels = [
+      { id: a, name: "A", number: 2, subNumber: 1 },
+      { id: b, name: "B", number: 9 },
+    ];
+    expect(placeNumbers(channels, [b], 2)).toEqual([{ id: b, number: 2 }]);
+    expect(placeNumbers(channels, [a], 2)).toEqual([{ id: a, number: 2 }]);
+  });
+
   it("finds the next free number and an import's number", () => {
     expect(nextFreeNumber(new Set([3, 4, 6]), 3)).toBe(5);
     expect(importNumber(new Set([1, 2, 9]), 5)).toBe(5);

@@ -14,6 +14,8 @@ export interface GuideProgramme {
 export interface GuideChannel<P extends GuideProgramme = GuideProgramme> {
   readonly id: string;
   readonly number: number;
+  /** The part after the dot of "2.1". */
+  readonly subNumber?: number;
   readonly programmes: readonly P[];
 }
 

@@ -33,7 +33,8 @@ export const channelsGroup = (ctx: MockContext) => {
     data.channels = data.channels
       .map((c) => {
         const number = numbers.get(c.id);
-        return number === undefined ? c : { ...c, number };
+        const { subNumber: _whole, ...rest } = c;
+        return number === undefined ? c : { ...rest, number };
       })
       .toSorted(guideChannelOrder);
     return data.channels;

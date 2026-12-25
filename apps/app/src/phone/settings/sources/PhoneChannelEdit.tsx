@@ -2,6 +2,7 @@ import {
   type Channel,
   type ChannelChange,
   channelChangePayload,
+  channelNumberLabel,
   isHttpUrl,
 } from "@slipstream/domain";
 import { m } from "@slipstream/i18n";
@@ -205,7 +206,7 @@ const ChannelBody = ({
           <ActionRow
             icon="tv"
             title={m.lineup_number_field()}
-            value={channel.number === undefined ? undefined : String(channel.number)}
+            value={channel.number === undefined ? undefined : channelNumberLabel(channel)}
             trailing="chevron"
             onPress={() => setOpen("number")}
           />

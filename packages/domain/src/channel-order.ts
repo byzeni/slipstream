@@ -40,6 +40,8 @@ export interface NumberedChannel {
   readonly id: ChannelId;
   readonly name: string;
   readonly number?: number | undefined;
+  /** "2.1" holds neither 2 nor any other whole number; moving the channel drops it. */
+  readonly subNumber?: number | undefined;
 }
 
 /** One channel's new number. */
@@ -80,7 +82,11 @@ export const placeNumbers = (
   );
   const holders = new Map<number, ChannelId>();
   for (const channel of lineup) {
-    if (channel.number !== undefined && !movingSet.has(channel.id)) {
+    if (
+      channel.number !== undefined &&
+      channel.subNumber === undefined &&
+      !movingSet.has(channel.id)
+    ) {
       holders.set(channel.number, channel.id);
     }
   }
@@ -100,7 +106,9 @@ export const placeNumbers = (
   }
   return lineup.flatMap((channel) => {
     const number = next.get(channel.id);
-    return number === undefined || number === channel.number ? [] : [{ id: channel.id, number }];
+    const same =
+      number === channel.number && (channel.subNumber === undefined || !movingSet.has(channel.id));
+    return number === undefined || same ? [] : [{ id: channel.id, number }];
   });
 };
 

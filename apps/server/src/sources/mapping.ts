@@ -184,3 +184,12 @@ export const parseChannelNumber = (value: string | undefined): number | undefine
   const parsed = Number(value);
   return value !== undefined && Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined;
 };
+
+/** A source's number in full: a whole one, or a broadcast channel's "2.1" (also "2-1"). */
+export const parseSourceNumber = (
+  value: string | null,
+): { readonly number: number; readonly subNumber: number | null } | undefined => {
+  const match = /^(\d{1,6})(?:[.-](\d{1,4}))?$/.exec(value?.trim() ?? "");
+  if (match === null) return undefined;
+  return { number: Number(match[1]), subNumber: Number(match[2] ?? 0) || null };
+};

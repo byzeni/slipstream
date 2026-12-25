@@ -1,6 +1,7 @@
 import {
   cellsInView,
   type Channel,
+  channelNumberLabel,
   epochMs,
   type GridScroll,
   gridView,
@@ -415,7 +416,7 @@ const ChannelColumn = memo(function ChannelColumn({
             numberOfLines={1}
             style={{ fontFamily: fonts.fMono, fontSize: 0.7 * em, color: colors.fg3 }}
           >
-            {channel.number ?? ""}
+            {channelNumberLabel(channel)}
           </Text>
         </Pressable>
       ))}

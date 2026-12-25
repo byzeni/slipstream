@@ -207,6 +207,8 @@ export const sources = table("sources", {
   reviewedAt: millis(),
   /** Add new streams of groups that already have added streams on refresh. */
   autoAddNew: flag().notNull().default(false),
+  /** Its channels keep the numbers the source gives them. */
+  useSourceNumbers: flag().notNull().default(false),
 });
 
 export const sourceStreams = table(
@@ -257,6 +259,8 @@ export const channels = table(
     id: text().primaryKey(),
     name: text().notNull(),
     number: integer(),
+    /** The part after the dot of "2.1"; `null` for a whole number. */
+    subNumber: integer(),
     logoUrl: text(),
     guideChannelId: text(),
     favourite: flag().notNull(),

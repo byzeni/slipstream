@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { eq } from "drizzle-orm";
 import { startFakeSource, type RunningFakeSource } from "@slipstream/fake-source";
+import { channelNumberLabel } from "@slipstream/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sources, sourceStreams } from "../src/db/schema.ts";
 import { Browser, startTestServer, type TestServer } from "./harness.ts";
@@ -27,6 +28,7 @@ interface Channel {
   readonly name: string;
   readonly guideChannelId?: string;
   readonly number?: number;
+  readonly subNumber?: number;
   readonly logoUrl?: string;
 }
 
@@ -318,7 +320,69 @@ const window = (hours: number) => {
   return `from=${from.toISOString()}&to=${to.toISOString()}`;
 };
 
+/** One playlist entry of the "Own …" source, and its channels in lineup order. */
+const ownEntry = ([name, number]: [string, string]) =>
+  `#EXTINF:-1 tvg-id="own-${name}" tvg-chno="${number}",Own ${name}\nhttp://box.test/${name}\n`;
+const own = async () => {
+  const all = (await admin.request("GET", "/api/channels")).json as Array<Channel>;
+  return all.filter((channel) => channel.name.startsWith("Own "));
+};
+
+const ownLabels = async () =>
+  (await own()).map((channel) => `${channel.name} ${channelNumberLabel(channel)}`);
+
 describe("channel numbers and logos", () => {
+  it("uses the source's own numbers, broadcast ones too, except those another channel has", async () => {
+    let listed = { a: "9002.1", b: "9002.10", c: "9003" };
+    const local = createServer((request, response) => {
+      if (request.url === "/playlist.m3u") {
+        response.end(`#EXTM3U\n${Object.entries(listed).map(ownEntry).join("")}`);
+      } else response.end("<tv></tv>");
+    });
+    await new Promise<void>((resolve) => local.listen(0, "127.0.0.1", resolve));
+    try {
+      const base = `http://127.0.0.1:${(local.address() as AddressInfo).port}`;
+      const created = await admin.request("POST", "/api/sources", {
+        ...sourceInput(),
+        name: "Own numbers",
+        config: { _tag: "M3u", playlistUrl: `${base}/playlist.m3u`, guideUrl: `${base}/epg.xml` },
+        headers: {},
+      });
+      const { id } = created.json as { id: string };
+      const refresh = () => admin.request("POST", `/api/sources/${id}/refresh`);
+      expect((await refresh()).status).toBe(200);
+      // Off: a number with a dot is not used, so those channels go to the end.
+      expect((await own()).length).toBe(3);
+      expect((await own()).every((channel) => channel.subNumber === undefined)).toBe(true);
+
+      // Switching it on renumbers at once, and the list is in that order.
+      const on = await admin.request("PATCH", `/api/sources/${id}`, { useSourceNumbers: true });
+      expect(on.json).toMatchObject({ useSourceNumbers: true });
+      expect(await ownLabels()).toEqual(["Own a 9002.1", "Own b 9002.10", "Own c 9003"]);
+
+      // An edit that repeats the whole part keeps the rest; moving the channel makes it whole.
+      const [first] = await own();
+      const at = `/api/channels/${first?.id}`;
+      expect((await admin.request("PATCH", at, { number: 9002 })).json).toMatchObject({
+        number: 9002,
+        subNumber: 1,
+      });
+      await admin.request("PUT", `${at}/number`, { number: 9002 });
+      expect(await ownLabels()).toEqual(["Own a 9002", "Own b 9002.10", "Own c 9003"]);
+      // The source swaps two numbers and lists a third under one that is taken.
+      listed = { a: "9002.10", b: "9002.1", c: "9002.1" };
+      await refresh();
+      expect(await ownLabels()).toEqual(["Own b 9002.1", "Own a 9002.10", "Own c 9003"]);
+      for (const channel of await own()) {
+        expect((await admin.request("DELETE", `/api/channels/${channel.id}`)).status).toBe(204);
+      }
+      expect((await admin.request("DELETE", `/api/sources/${id}`)).status).toBe(204);
+    } finally {
+      local.closeAllConnections();
+      await new Promise((resolve) => local.close(resolve));
+    }
+  });
+
   it("swaps numbers instead of giving two channels the same one", async () => {
     const list = () =>
       admin.request("GET", "/api/channels").then((response) => response.json as Array<Channel>);

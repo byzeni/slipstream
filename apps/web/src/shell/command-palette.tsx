@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type KeyboardEvent, type RefObject, useId, useRef, useState } from "react";
-import { epochMs, searchesGuide } from "@slipstream/domain";
+import { channelNumberLabel, epochMs, searchesGuide } from "@slipstream/domain";
 import { m } from "@slipstream/i18n";
 import { useQueries } from "~/api/hooks.ts";
 import { Dialog } from "~/ui/dialog.tsx";
@@ -94,7 +94,7 @@ function PaletteBody({ inputRef }: { inputRef: RefObject<HTMLInputElement | null
         id: `channel-${channel.id}`,
         group: "channels",
         title: channel.name,
-        ...(channel.number === undefined ? {} : { meta: String(channel.number) }),
+        ...(channel.number === undefined ? {} : { meta: channelNumberLabel(channel) }),
         icon: LiveIcon,
         run: () => overlay.leaveTo({ to: "/watch/live/$channel", params: { channel: channel.id } }),
       })),

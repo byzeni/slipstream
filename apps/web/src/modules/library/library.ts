@@ -178,7 +178,9 @@ export const groupRecordings = (
         title: channel?.name ?? entry.channelId,
         collection: undefined,
       };
-      order = String(channel?.number ?? Number.MAX_SAFE_INTEGER).padStart(16, "0");
+      order =
+        String(channel?.number ?? Number.MAX_SAFE_INTEGER).padStart(16, "0") +
+        String(channel?.subNumber ?? 0).padStart(4, "0");
     } else {
       const start = epochMs(entry.start);
       group = {

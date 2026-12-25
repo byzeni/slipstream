@@ -1,4 +1,4 @@
-import type { Channel } from "./channel.ts";
+import { type Channel, channelNumberLabel } from "./channel.ts";
 import { type NumberedChannel, placeNumbers } from "./channel-order.ts";
 import type { ChannelId } from "./ids.ts";
 
@@ -29,7 +29,7 @@ export interface ChannelOrigin {
 
 type LineupChannel = Pick<
   Channel,
-  "id" | "name" | "number" | "hidden" | "favourite" | "guideChannelId"
+  "id" | "name" | "number" | "subNumber" | "hidden" | "favourite" | "guideChannelId"
 >;
 
 /**
@@ -53,7 +53,7 @@ export const matchesLineup = (
   if (term === "") return true;
   return (
     channel.name.toLowerCase().includes(term) ||
-    (channel.number !== undefined && String(channel.number).startsWith(term)) ||
+    channelNumberLabel(channel).startsWith(term) ||
     (channel.guideChannelId?.toLowerCase().includes(term) ?? false)
   );
 };

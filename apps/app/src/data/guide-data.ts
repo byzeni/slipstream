@@ -108,6 +108,7 @@ export const buildGuide = (
   const rows: GuideChannel<AppProgramme>[] = visible.map((channel) => ({
     id: channel.id,
     number: channel.number ?? -1,
+    ...(channel.subNumber === undefined ? {} : { subNumber: channel.subNumber }),
     programmes: perChannel.get(channel.id) ?? [],
   }));
   const info = new Map<string, ChannelInfo>(

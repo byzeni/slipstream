@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import {
   type Channel,
   channelMark,
+  channelNumberLabel,
   displayChannelName,
   epochMs,
   type GuideEntry,
@@ -126,7 +127,7 @@ function ChannelRow({
       className="row-span-2 flex min-w-0 flex-col items-center gap-1 text-[14px] font-semibold coarse:min-h-11 md:row-span-1 md:flex-row md:gap-3"
     >
       <Sk className="hidden w-4 flex-none text-[12px] text-fg-3 tabular-nums md:block" chars={1}>
-        {channel.number === undefined ? "" : String(channel.number)}
+        {channelNumberLabel(channel)}
       </Sk>
       <ChannelLogo
         mark={channelMark(channel.name)}

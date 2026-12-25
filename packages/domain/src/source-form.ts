@@ -21,6 +21,8 @@ export interface SourceDraft {
   readonly kept: string;
   /** Add new streams of groups already added on refresh. Absent means off. */
   readonly autoAddNew?: boolean;
+  /** Absent while nobody chose: on for an HDHomeRun, whose numbers are the broadcasters' own. */
+  readonly useSourceNumbers?: boolean;
 }
 
 /**
@@ -88,6 +90,11 @@ const isDeviceAddress = (form: Pick<SourceDraft, "playlist" | "guide">): boolean
   form.guide.trim() === "" &&
   /^https?:\/\/[^/?#\s]+(?:\/(?:lineup\.(?:m3u|json|xml))?)?$/iu.test(form.playlist.trim());
 
+/** Whether the source's own channel numbers are to be used, as the form's switch shows it. */
+export const usesSourceNumbers = (
+  form: Pick<SourceDraft, "playlist" | "guide" | "useSourceNumbers">,
+): boolean => form.useSourceNumbers ?? isDeviceAddress(form);
+
 /** The config the form's addresses stand for. */
 const configOf = (form: Pick<SourceDraft, "playlist" | "guide">) => {
   const playlist = form.playlist.trim();
@@ -113,6 +120,7 @@ export const sourceDraftOf = (source: SourceView | undefined): SourceDraft => {
     limit: source?.maxStreams === undefined ? "" : String(source.maxStreams),
     kept: source?.keptForRecordings === undefined ? "" : String(source.keptForRecordings),
     autoAddNew: source?.autoAddNew ?? false,
+    ...(source === undefined ? {} : { useSourceNumbers: source.useSourceNumbers ?? false }),
   };
 };
 
@@ -130,6 +138,7 @@ export const sourceInput = (draft: SourceDraft): SourceInput => {
     guideCleanup: { removeDuplicates: true, rewrites: [] },
     enabled: true,
     ...(draft.autoAddNew === true ? { autoAddNew: true } : {}),
+    ...(usesSourceNumbers(draft) ? { useSourceNumbers: true } : {}),
   };
 };
 
@@ -160,6 +169,10 @@ export const sourceEdit = (source: SourceView, form: SourceDraft): SourceUpdate 
     ...(form.autoAddNew === undefined || form.autoAddNew === (source.autoAddNew ?? false)
       ? {}
       : { autoAddNew: form.autoAddNew }),
+    ...(form.useSourceNumbers === undefined ||
+    form.useSourceNumbers === (source.useSourceNumbers ?? false)
+      ? {}
+      : { useSourceNumbers: form.useSourceNumbers }),
   };
   if (source.config._tag === "HdHomeRun") return { ...base, config: configOf(form) };
   if (source.config._tag !== "M3u") return base;

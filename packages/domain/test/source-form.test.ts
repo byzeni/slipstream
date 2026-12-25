@@ -44,6 +44,7 @@ describe("source form", () => {
       limit: "2",
       kept: "",
       autoAddNew: false,
+      useSourceNumbers: false,
     });
     expect(sourceDraftOf(undefined).name).toBe("");
   });
@@ -82,6 +83,17 @@ describe("source form", () => {
       },
     };
     expect(sourceEdit(lineup, sourceDraftOf(lineup)).config).toEqual(device);
+    // Its channel numbers are the broadcasters' own: on for a new one unless switched off.
+    const fresh = { ...draft, playlist: "http://10.0.0.5" };
+    expect(sourceInput(fresh)).toMatchObject({ useSourceNumbers: true });
+    expect(sourceInput({ ...fresh, useSourceNumbers: false })).not.toHaveProperty(
+      "useSourceNumbers",
+    );
+    expect(sourceInput(draft)).not.toHaveProperty("useSourceNumbers");
+    expect(sourceEdit(stored, sourceDraftOf(stored))).not.toHaveProperty("useSourceNumbers");
+    expect(sourceEdit(stored, { ...sourceDraftOf(stored), useSourceNumbers: true })).toMatchObject({
+      useSourceNumbers: true,
+    });
     const saved: SourceView = {
       ...stored,
       config: { _tag: "HdHomeRun", deviceUrl: { url: "http://10.0.0.5", hasCredentials: false } },

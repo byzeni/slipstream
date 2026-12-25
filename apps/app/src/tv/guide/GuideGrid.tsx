@@ -7,7 +7,7 @@ import {
   type WindowCell,
   type WindowRow,
 } from "./core/index.ts";
-import { type GuideDay, MINUTE, pendingBlocks } from "@slipstream/domain";
+import { channelNumberLabel, type GuideDay, MINUTE, pendingBlocks } from "@slipstream/domain";
 import { formatters, m } from "@slipstream/i18n";
 import { useEffect, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -403,7 +403,7 @@ export const GuideGrid = ({
                       color: colors.fg3,
                     }}
                   >
-                    {row.channel.number >= 0 ? row.channel.number : ""}
+                    {row.channel.number >= 0 ? channelNumberLabel(row.channel) : ""}
                   </Text>
                   <View
                     style={{

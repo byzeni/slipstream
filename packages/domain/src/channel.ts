@@ -8,6 +8,12 @@ export const Channel = Schema.Struct({
   id: ChannelId,
   name: Schema.NonEmptyString,
   number: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  /**
+   * The part after the dot of a broadcast channel ("2.1"), from its source
+   * (`Source.useSourceNumbers`). Apart from `number`, so clients that only know whole numbers
+   * still read the channel.
+   */
+  subNumber: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
   logoUrl: Schema.optionalKey(HttpUrl),
   /** XMLTV channel id the guide data is mapped from (auto by tvg-id, or a manual override). */
   guideChannelId: Schema.optionalKey(Schema.String),
@@ -17,7 +23,7 @@ export const Channel = Schema.Struct({
 export type Channel = typeof Channel.Type;
 
 /** What an admin sends to create a channel. */
-export const ChannelInput = Channel.mapFields(Struct.omit(["id"])).annotate({
+export const ChannelInput = Channel.mapFields(Struct.omit(["id", "subNumber"])).annotate({
   identifier: "ChannelInput",
 });
 export type ChannelInput = typeof ChannelInput.Type;
@@ -45,20 +51,31 @@ export const ChannelStream = Schema.Struct({
 }).annotate({ identifier: "ChannelStream" });
 export type ChannelStream = typeof ChannelStream.Type;
 
+/** A channel's number as people read it: "5", "2.1", or "" without one. */
+export const channelNumberLabel = (channel: Pick<Channel, "number" | "subNumber">): string =>
+  channel.number === undefined
+    ? ""
+    : channel.subNumber === undefined
+      ? String(channel.number)
+      : `${channel.number}.${channel.subNumber}`;
+
 /**
- * Guide order for channels: by number with unnumbered channels last, then by name. The server's
+ * Guide order for channels: by number ("2", "2.1", "2.10", "3") with unnumbered channels last, then by name. The server's
  * channel list, the web guide, Home and the player's channel panel, and the TV guide all sort
  * with it.
  */
 export const guideChannelOrder = (
-  a: Pick<Channel, "number" | "name">,
-  b: Pick<Channel, "number" | "name">,
+  a: Pick<Channel, "number" | "subNumber" | "name">,
+  b: Pick<Channel, "number" | "subNumber" | "name">,
 ): number =>
   (a.number ?? Number.MAX_SAFE_INTEGER) - (b.number ?? Number.MAX_SAFE_INTEGER) ||
+  (a.subNumber ?? 0) - (b.subNumber ?? 0) ||
   a.name.localeCompare(b.name);
 
 /** The channels people see, in guide order: hidden ones left out. */
-export const visibleChannels = <A extends Pick<Channel, "number" | "name" | "hidden">>(
+export const visibleChannels = <
+  A extends Pick<Channel, "number" | "subNumber" | "name" | "hidden">,
+>(
   channels: ReadonlyArray<A>,
 ): Array<A> => channels.filter((channel) => !channel.hidden).toSorted(guideChannelOrder);
 
@@ -67,7 +84,7 @@ export const visibleChannels = <A extends Pick<Channel, "number" | "name" | "hid
  * entries: channels with nothing on air at that moment are left out.
  */
 export const onAirNow = <
-  C extends Pick<Channel, "id" | "number" | "name" | "hidden">,
+  C extends Pick<Channel, "id" | "number" | "subNumber" | "name" | "hidden">,
   P extends { readonly start: Instant; readonly end: Instant },
 >(
   channels: ReadonlyArray<C>,

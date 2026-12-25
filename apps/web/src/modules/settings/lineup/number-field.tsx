@@ -1,4 +1,9 @@
-import { type Channel, parseLineupNumber, previewNumberMove } from "@slipstream/domain";
+import {
+  type Channel,
+  channelNumberLabel,
+  parseLineupNumber,
+  previewNumberMove,
+} from "@slipstream/domain";
 import { m } from "@slipstream/i18n";
 import { type Ref, useState } from "react";
 import { Kbd } from "~/ui/primitives/kbd.tsx";
@@ -23,11 +28,11 @@ export function NumberField({
   inputRef?: Ref<HTMLInputElement> | undefined;
   className?: string;
 }) {
-  const current = channel.number === undefined ? "" : String(channel.number);
+  const current = channelNumberLabel(channel);
   const [draft, setDraft] = useState<string | undefined>(undefined);
   const typed = draft === undefined ? undefined : parseLineupNumber(draft);
   const move =
-    typed === undefined || typed === channel.number
+    typed === undefined || String(typed) === current
       ? undefined
       : previewNumberMove(lineup, [channel.id], typed);
   return (
@@ -50,7 +55,7 @@ export function NumberField({
         onKeyDown={(event) => {
           event.stopPropagation();
           if (event.key === "Enter") {
-            if (typed !== undefined && typed !== channel.number) onSave(typed);
+            if (typed !== undefined && String(typed) !== current) onSave(typed);
             setDraft(undefined);
             event.currentTarget.blur();
           }

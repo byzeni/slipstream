@@ -103,6 +103,7 @@ export const MergeCandidate = Schema.Struct({
   id: ChannelId,
   name: Schema.String,
   number: Schema.optionalKey(Schema.Int),
+  subNumber: Schema.optionalKey(Schema.Int),
   logoUrl: Schema.optionalKey(Schema.String),
   streams: Schema.Array(MergeCandidateStream),
 }).annotate({ identifier: "MergeCandidate" });

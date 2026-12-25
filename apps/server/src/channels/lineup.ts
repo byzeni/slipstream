@@ -4,7 +4,7 @@
  * channels (copies of one channel become one channel; a stream with the guide id of an existing
  * channel joins it as its last fallback).
  */
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import { type Channel, ChannelId, groupVariants, importNumber } from "@slipstream/domain";
 import type { Database, Transaction } from "../db/client.ts";
@@ -17,7 +17,7 @@ import {
   sourceStreams,
 } from "../db/schema.ts";
 import { newId } from "../ids.ts";
-import { parseChannelNumber } from "../sources/mapping.ts";
+import { parseChannelNumber, parseSourceNumber } from "../sources/mapping.ts";
 
 type ChannelRow = typeof channels.$inferSelect;
 type StreamRow = Pick<
@@ -33,6 +33,7 @@ export const toChannel = (row: ChannelRow, guideIcons?: ReadonlyMap<string, stri
   id: ChannelId.make(row.id),
   name: row.name,
   ...opt("number", row.number),
+  ...opt("subNumber", row.subNumber),
   ...opt(
     "logoUrl",
     row.logoUrl ??
@@ -66,12 +67,12 @@ export const liveChannel = isNull(channels.removedAt);
 export const onLiveChannel = (guideChannelId: typeof programmes.guideChannelId) =>
   and(eq(channels.guideChannelId, guideChannelId), liveChannel);
 
-/** The numbers live channels hold. */
+/** The whole numbers live channels hold. */
 export const takenNumbers = (db: Database | Transaction) =>
   db
     .select({ number: channels.number })
     .from(channels)
-    .where(and(liveChannel, sql`${channels.number} IS NOT NULL`))
+    .where(and(liveChannel, sql`${channels.number} IS NOT NULL`, isNull(channels.subNumber)))
     .pipe(
       Effect.map(
         (rows) => new Set(rows.flatMap((row) => (row.number === null ? [] : [row.number]))),
@@ -146,6 +147,55 @@ export const appendStreams = (
         priority: start + index,
       })),
     );
+  });
+
+/** A full number as one key: "2.1" and "2" are different numbers. */
+const keyOf = (at: Pick<ChannelRow, "number" | "subNumber">) => `${at.number}.${at.subNumber ?? 0}`;
+
+/**
+ * Gives every live channel whose first stream is `sourceId`'s the number that source lists it
+ * under. A number another channel holds, or that two of them share, stays with the first; the
+ * channel left without it keeps the one it has.
+ */
+export const applySourceNumbers = (tx: Transaction, sourceId: string) =>
+  Effect.gen(function* () {
+    const rows = yield* tx
+      .select({
+        id: channels.id,
+        number: channels.number,
+        subNumber: channels.subNumber,
+        sourceId: sourceStreams.sourceId,
+        listed: sourceStreams.channelNumber,
+      })
+      .from(channels)
+      .leftJoin(channelStreams, eq(channelStreams.channelId, channels.id))
+      .leftJoin(sourceStreams, eq(sourceStreams.id, channelStreams.sourceStreamId))
+      .where(liveChannel)
+      .orderBy(asc(channelStreams.priority), asc(channels.id));
+    const lineup = [
+      ...new Map(rows.toReversed().map((row) => [row.id, row])).values(),
+    ].toReversed();
+    const moves = new Map(
+      lineup.flatMap((row) => {
+        const listed = row.sourceId === sourceId ? parseSourceNumber(row.listed) : undefined;
+        return listed === undefined ? [] : [[row.id, listed] as const];
+      }),
+    );
+    // Dropping a move leaves its channel on the number it has, which may block another move.
+    for (let before = -1; before !== moves.size;) {
+      before = moves.size;
+      const held = new Set(lineup.filter((row) => !moves.has(row.id)).map(keyOf));
+      for (const [id, listed] of moves) {
+        const key = keyOf(listed);
+        if (held.has(key)) moves.delete(id);
+        held.add(key);
+      }
+    }
+    for (const row of lineup) {
+      const move = moves.get(row.id);
+      if (move === undefined || keyOf(move) === keyOf(row)) continue;
+      yield* tx.update(channels).set(move).where(eq(channels.id, row.id));
+    }
   });
 
 /** What turning streams into channels did. */
@@ -231,6 +281,7 @@ export const addStreamsAsChannels = (tx: Transaction, streams: ReadonlyArray<Str
         id: newId(),
         name: best.name,
         number,
+        subNumber: null,
         logoUrl: group.map((stream) => stream.logoUrl).find((logo) => logo !== null) ?? null,
         guideChannelId,
         favourite: false,

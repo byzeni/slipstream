@@ -1,5 +1,11 @@
 import type { RecordingEntry } from "@slipstream/api";
-import type { Channel, ChoiceOption, Programme, RecordingChoice } from "@slipstream/domain";
+import {
+  type Channel,
+  channelNumberLabel,
+  type ChoiceOption,
+  type Programme,
+  type RecordingChoice,
+} from "@slipstream/domain";
 import { m } from "@slipstream/i18n";
 import { useRouter } from "expo-router";
 import { type ReactNode, useCallback, useState } from "react";
@@ -137,7 +143,9 @@ const ChannelTile = ({
           color: focused ? colors.fg : colors.fg2,
         }}
       >
-        {channel.number === undefined ? channel.name : `${channel.number} · ${channel.name}`}
+        {channel.number === undefined
+          ? channel.name
+          : `${channelNumberLabel(channel)} · ${channel.name}`}
       </Text>
     </Pressable>
   );

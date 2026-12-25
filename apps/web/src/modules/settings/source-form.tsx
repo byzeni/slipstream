@@ -4,6 +4,7 @@ import {
   sourceDraftOf,
   sourceEdit,
   sourceInput,
+  usesSourceNumbers,
   type SourceView,
 } from "@slipstream/domain";
 import { type RefObject, useState } from "react";
@@ -142,8 +143,17 @@ export function SourceForm({
           />
         </Field>
       </div>
-      <AutoAddField
+      <SwitchField
+        id={`${formId}-own-numbers`}
+        title={m.source_own_numbers()}
+        hint={m.source_own_numbers_hint()}
+        checked={usesSourceNumbers(draft)}
+        onChange={(useSourceNumbers) => set({ useSourceNumbers })}
+      />
+      <SwitchField
         id={`${formId}-auto-add`}
+        title={m.source_auto_add()}
+        hint={m.source_auto_add_hint()}
         checked={draft.autoAddNew ?? false}
         onChange={(autoAddNew) => set({ autoAddNew })}
       />
@@ -198,13 +208,17 @@ export function StreamLimitField({
   );
 }
 
-/** "Add new streams automatically": new streams of added groups become channels on refresh. */
-function AutoAddField({
+/** One of a source's switches, with what it does under its name. */
+function SwitchField({
   id,
+  title,
+  hint,
   checked,
   onChange,
 }: {
   id: string;
+  title: string;
+  hint: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
@@ -212,10 +226,10 @@ function AutoAddField({
     <div className="flex items-center gap-3">
       <div className="min-w-0 flex-1">
         <div className="text-[14.5px] font-semibold" id={`${id}-label`}>
-          {m.source_auto_add()}
+          {title}
         </div>
         <div className="text-meta text-fg-3" id={`${id}-hint`}>
-          {m.source_auto_add_hint()}
+          {hint}
         </div>
       </div>
       <Switch
