@@ -1,7 +1,10 @@
 // The vitest plugin does not see it.effect / it.live as test blocks (chat and siva turn it off).
 /* oxlint-disable vitest/no-standalone-expect */
 import { createServer, type IncomingMessage } from "node:http";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -89,6 +92,42 @@ describe("an HDHomeRun", () => {
       expect(
         requests.map(({ url }) => url).filter((url) => url?.startsWith("/guide") === true),
       ).toEqual(["/guide?DeviceAuth=key%2B1", "/guide?DeviceAuth=key%2B2"]);
+    }).pipe(Effect.scoped, Effect.provide(SourceLive)),
+  );
+
+  it.live("takes another guide first and fills it up with the device's own", () =>
+    Effect.gen(function* () {
+      const { base } = yield* device;
+      const dir = yield* Effect.acquireRelease(
+        Effect.sync(() => mkdtempSync(join(tmpdir(), "guide-"))),
+        (path) => Effect.sync(() => rmSync(path, { recursive: true })),
+      );
+      // Numbers with a dash, as TV Media writes them, and one listed without any programmes.
+      const xml = `<tv>${channel("9.tvmedia", "KHOU-TV", "11-1")}${channel("8.tvmedia", "KHOU", "111-1")}${channel("7.tvmedia", "Lease5", "27-2")}
+<programme channel="9.tvmedia" start="20261230190000 +0000" stop="20261230200000 +0000"><title>Later</title></programme>
+<programme channel="7.tvmedia" start="20261230190000 +0000" stop="20261230200000 +0000"><title>Movie</title></programme></tv>`;
+      const guideFile = join(dir, "local.xml");
+      writeFileSync(guideFile, xml);
+      const source = yield* M3uXmltvSource;
+      const refresh = (config: { guideFile?: string; guideUrl?: string }, api = "guide") =>
+        source.refreshHdHomeRun({ playlistUrl: base, retries: 0, ...config }, `${base}/${api}`);
+
+      const { playlist, guide: filled } = yield* refresh({ guideFile });
+      expect(playlist.entries).toHaveLength(3);
+      expect(filled.url).toBe("local.xml");
+      expect(filled.programmes.map(({ channel: id, title }) => [id, title])).toEqual([
+        ["hdhomerun:11.1", "Later"],
+        ["hdhomerun:27.2", "Movie"],
+        ["hdhomerun:111.1", "News"],
+      ]);
+      // The device's own service being away leaves the chosen guide.
+      expect((yield* refresh({ guideFile }, "away")).guide.programmes).toHaveLength(2);
+
+      const missing = yield* Effect.flip(refresh({ guideFile: join(dir, "missing.xml") }));
+      expect(missing.reason).toBe("invalid-guide");
+      expect(missing.message).toContain("missing.xml");
+      const unreachable = yield* Effect.flip(refresh({ guideUrl: `${base}/nothing` }));
+      expect(unreachable.reason).toBe("http-status");
     }).pipe(Effect.scoped, Effect.provide(SourceLive)),
   );
 

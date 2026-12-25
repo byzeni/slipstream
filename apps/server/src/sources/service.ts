@@ -3,6 +3,7 @@
  * guide with `@slipstream/sources` and stores streams, guide channels and the cleaned guide.
  * A background loop refreshes every enabled source when its interval is up.
  */
+import { join } from "node:path";
 import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { Clock, Context, Duration, Effect, Layer, Schedule, Semaphore } from "effect";
 import {
@@ -265,6 +266,7 @@ const makeSources = Effect.gen(function* () {
   const adapter = yield* M3uXmltvSource;
   const bus = yield* EventBus;
   const box = yield* SecretBox;
+  const { configDir } = yield* ServerConfig;
   // Imports are writer-bound anyway; one at a time keeps scheduled and manual refreshes apart.
   const refreshLock = yield* Semaphore.make(1);
 
@@ -286,7 +288,19 @@ const makeSources = Effect.gen(function* () {
           .pipe(Effect.mapError((error) => toFailure(error)))
       : source.config._tag === "HdHomeRun"
         ? adapter
-            .refreshHdHomeRun(adapterConfig({ playlistUrl: source.config.deviceUrl }, source))
+            .refreshHdHomeRun(
+              adapterConfig(
+                {
+                  playlistUrl: source.config.deviceUrl,
+                  ...opt("guideUrl", source.config.guideUrl),
+                  // The domain allows a plain name only, so it stays inside the folder.
+                  ...(source.config.guideFile === undefined
+                    ? {}
+                    : { guideFile: join(configDir, "guides", source.config.guideFile) }),
+                },
+                source,
+              ),
+            )
             .pipe(Effect.mapError((error) => toFailure(error)))
         : Effect.fail({
             error: new SourceFailed({ reason: "invalidPlaylist" }),

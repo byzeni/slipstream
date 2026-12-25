@@ -1,4 +1,4 @@
-import { type SourceDraft, sourceDraftProblems } from "@slipstream/domain";
+import { type KeptAddresses, type SourceDraft, sourceDraftProblems } from "@slipstream/domain";
 import { sourceFailureReasonText, sourceProblemTexts } from "@slipstream/i18n";
 import { problemOf } from "~/api/errors.ts";
 import { problemTitle } from "~/api/problem-title.ts";
@@ -10,5 +10,5 @@ export const sourceFailureText = (error: unknown): string => {
 };
 
 /** Problems with the source form in words, per field; stored addresses need no new value. */
-export const sourceErrors = (draft: SourceDraft, keep: { readonly playlist: boolean }) =>
-  sourceProblemTexts(sourceDraftProblems(draft, keep));
+export const sourceErrors = (draft: SourceDraft, kept?: KeptAddresses) =>
+  sourceProblemTexts(sourceDraftProblems(draft, kept));

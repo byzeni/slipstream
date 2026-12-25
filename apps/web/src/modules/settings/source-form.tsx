@@ -1,7 +1,9 @@
 import {
-  addressField,
+  type GuideFrom,
+  keptAddresses,
   type SourceDraft,
   sourceDraftOf,
+  type SourceFormType,
   sourceEdit,
   sourceInput,
   usesSourceNumbers,
@@ -10,7 +12,7 @@ import {
 import { type RefObject, useState } from "react";
 import { useCreateSource, useTestSource, useUpdateSource } from "~/api/mutations.ts";
 import { m } from "@slipstream/i18n";
-import { Field } from "~/ui/controls.tsx";
+import { Field, Segmented } from "~/ui/controls.tsx";
 import { Icon } from "~/ui/icon.tsx";
 import { CheckIcon } from "~/ui/icons.ts";
 import { Button } from "~/ui/primitives/button.tsx";
@@ -20,7 +22,7 @@ import { ResultNote } from "~/ui/result-note.tsx";
 import { sourceErrors, sourceFailureText } from "./source-text.ts";
 
 /**
- * Add or edit an M3U + XMLTV source (SPEC §8.7). "Test source" fetches both before anything is
+ * Add or edit a source (SPEC §8.7): an M3U playlist with its guide, or an HDHomeRun. "Test source" fetches both before anything is
  * saved, so a typo shows up here and not as a failed recording on Sunday. Addresses with
  * credentials are write-only: editing leaves them as stored unless something new is typed.
  */
@@ -36,14 +38,14 @@ export function SourceForm({
   /** After a save; a new source comes with what was created. */
   onDone: (saved: { readonly name: string; readonly created?: SourceView }) => void;
 }) {
-  const playlistStored =
-    source?.config._tag === "M3u" ? addressField(source.config.playlistUrl) : undefined;
   const [draft, setDraft] = useState<SourceDraft>(() => sourceDraftOf(source));
   const [touched, setTouched] = useState(false);
   const test = useTestSource();
   const create = useCreateSource();
   const update = useUpdateSource();
-  const errors = sourceErrors(draft, { playlist: playlistStored?.writeOnly ?? false });
+  const device = draft.type === "HdHomeRun";
+  const kept = keptAddresses(source, draft);
+  const errors = sourceErrors(draft, kept);
   const valid = Object.keys(errors).length === 0;
   const shown = (error: string | undefined) => (touched ? error : undefined);
   const set = (patch: Partial<SourceDraft>) => {
@@ -87,13 +89,22 @@ export function SourceForm({
           onChange={(event) => set({ name: event.target.value })}
         />
       </Field>
+      <Field label={m.source_type()}>
+        <Segmented<SourceFormType>
+          label={m.source_type()}
+          value={draft.type ?? "M3u"}
+          onChange={(type) => set({ type })}
+          segments={[
+            { value: "M3u", label: m.source_kind_m3u() },
+            { value: "HdHomeRun", label: m.source_kind_hdhomerun() },
+          ]}
+        />
+      </Field>
       <Field
-        label={m.source_playlist_url()}
+        label={device ? m.source_device_url() : m.source_playlist_url()}
         reserve
         htmlFor={`${formId}-playlist`}
-        {...(playlistStored?.writeOnly === true && source?.config._tag === "M3u"
-          ? { hint: m.source_url_keep_hint({ url: source.config.playlistUrl.url }) }
-          : { hint: m.source_playlist_hint() })}
+        {...hintProp(kept.playlist, device ? m.source_device_hint() : undefined)}
         {...errorProp(shown(errors.playlist))}
       >
         <Input
@@ -103,29 +114,64 @@ export function SourceForm({
           autoCapitalize="none"
           spellCheck={false}
           value={draft.playlist}
-          placeholder={m.source_playlist_placeholder()}
+          placeholder={device ? "" : m.source_playlist_placeholder()}
           aria-invalid={shown(errors.playlist) === undefined ? undefined : true}
           onChange={(event) => set({ playlist: event.target.value })}
         />
       </Field>
-      <Field
-        label={m.source_guide_url()}
-        reserve
-        htmlFor={`${formId}-guide`}
-        {...errorProp(shown(errors.guide))}
-      >
-        <Input
-          id={`${formId}-guide`}
-          type="url"
-          inputMode="url"
-          autoCapitalize="none"
-          spellCheck={false}
-          value={draft.guide}
-          placeholder={m.source_guide_placeholder()}
-          aria-invalid={shown(errors.guide) === undefined ? undefined : true}
-          onChange={(event) => set({ guide: event.target.value })}
-        />
-      </Field>
+      {device ? (
+        <Field label={m.source_guide_from()}>
+          <Segmented<GuideFrom>
+            label={m.source_guide_from()}
+            value={draft.guideFrom ?? "device"}
+            onChange={(guideFrom) => set({ guideFrom })}
+            segments={[
+              { value: "device", label: m.source_guide_device() },
+              { value: "url", label: m.source_guide_from_url() },
+              { value: "file", label: m.source_guide_from_file() },
+            ]}
+          />
+        </Field>
+      ) : null}
+      {device && draft.guideFrom === "file" ? (
+        <Field
+          label={m.source_guide_file()}
+          reserve
+          htmlFor={`${formId}-guide-file`}
+          hint={m.source_guide_file_hint()}
+          {...errorProp(shown(errors.guideFile))}
+        >
+          <Input
+            id={`${formId}-guide-file`}
+            autoCapitalize="none"
+            spellCheck={false}
+            value={draft.guideFile ?? ""}
+            aria-invalid={shown(errors.guideFile) === undefined ? undefined : true}
+            onChange={(event) => set({ guideFile: event.target.value })}
+          />
+        </Field>
+      ) : null}
+      {device && draft.guideFrom !== "url" ? null : (
+        <Field
+          label={m.source_guide_url()}
+          reserve
+          htmlFor={`${formId}-guide`}
+          {...hintProp(kept.guide, device ? m.source_guide_fill_hint() : undefined)}
+          {...errorProp(shown(errors.guide))}
+        >
+          <Input
+            id={`${formId}-guide`}
+            type="url"
+            inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={draft.guide}
+            placeholder={m.source_guide_placeholder()}
+            aria-invalid={shown(errors.guide) === undefined ? undefined : true}
+            onChange={(event) => set({ guide: event.target.value })}
+          />
+        </Field>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <StreamLimitField
           id={`${formId}-limit`}
@@ -180,6 +226,12 @@ export function SourceForm({
     </form>
   );
 }
+
+/** The hint of an address field: the stored one it keeps when left empty, else `hint`. */
+const hintProp = (kept: string | undefined, hint: string | undefined) => {
+  const text = kept === undefined ? hint : m.source_url_keep_hint({ url: kept });
+  return text === undefined ? {} : { hint: text };
+};
 
 const errorProp = (error: string | undefined) => (error === undefined ? {} : { error });
 

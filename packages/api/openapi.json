@@ -13194,6 +13194,13 @@
               },
               "deviceUrl": {
                 "$ref": "#/components/schemas/RedactedUrl"
+              },
+              "guideUrl": {
+                "$ref": "#/components/schemas/RedactedUrl"
+              },
+              "guideFile": {
+                "type": "string",
+                "title": "file name"
               }
             },
             "required": [
@@ -13722,6 +13729,14 @@
               "deviceUrl": {
                 "type": "string",
                 "title": "http(s) URL"
+              },
+              "guideUrl": {
+                "type": "string",
+                "title": "http(s) URL"
+              },
+              "guideFile": {
+                "type": "string",
+                "title": "file name"
               }
             },
             "required": [
@@ -13887,6 +13902,28 @@
               "deviceUrl": {
                 "type": "string",
                 "title": "http(s) URL"
+              },
+              "guideUrl": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "title": "http(s) URL"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "guideFile": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "title": "file name"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [

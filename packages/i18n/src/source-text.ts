@@ -52,6 +52,8 @@ const problemText = (problem: SourceProblem | undefined): string | undefined => 
       return m.source_name_missing();
     case "urlInvalid":
       return m.source_url_invalid();
+    case "fileInvalid":
+      return m.source_file_invalid();
     case undefined:
       return undefined;
   }
@@ -60,13 +62,15 @@ const problemText = (problem: SourceProblem | undefined): string | undefined => 
 /** The source form's problems (`sourceDraftProblems`) in words, per field. */
 export const sourceProblemTexts = (
   problems: SourceProblems,
-): { name?: string; playlist?: string; guide?: string } => {
+): { name?: string; playlist?: string; guide?: string; guideFile?: string } => {
   const name = problemText(problems.name);
   const playlist = problemText(problems.playlist);
   const guide = problemText(problems.guide);
+  const guideFile = problemText(problems.guideFile);
   return {
     ...(name === undefined ? {} : { name }),
     ...(playlist === undefined ? {} : { playlist }),
     ...(guide === undefined ? {} : { guide }),
+    ...(guideFile === undefined ? {} : { guideFile }),
   };
 };

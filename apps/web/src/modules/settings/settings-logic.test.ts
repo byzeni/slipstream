@@ -41,9 +41,7 @@ describe("sections and sources", () => {
       keptForRecordings: 2,
       config: { _tag: "M3u", playlistUrl: "http://a/p.m3u" },
     });
-    expect(Object.keys(sourceErrors({ ...draft, playlist: "nope" }, { playlist: false }))).toEqual([
-      "playlist",
-    ]);
-    expect(sourceErrors({ ...draft, playlist: "" }, { playlist: true })).toEqual({});
+    expect(Object.keys(sourceErrors({ ...draft, playlist: "nope" }))).toEqual(["playlist"]);
+    expect(sourceErrors({ ...draft, playlist: "" }, { playlist: "http://***@a" })).toEqual({});
   });
 });

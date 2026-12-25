@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { HttpUrl, Source, type SourceConfig, SourceStream } from "./source.ts";
+import { GuideFile, HttpUrl, Source, type SourceConfig, SourceStream } from "./source.ts";
 
 /*
  * Write-only source secrets. What an admin sends (`SourceConfig`, `secretHeaders`) is stored;
@@ -93,7 +93,11 @@ const viewUrl = (url: string): RedactedUrl => {
 export const SourceConfigView = Schema.TaggedUnion({
   M3u: { playlistUrl: RedactedUrl, guideUrl: Schema.optionalKey(RedactedUrl) },
   Xtream: { serverUrl: RedactedUrl, username: Schema.String, hasPassword: Schema.Boolean },
-  HdHomeRun: { deviceUrl: RedactedUrl },
+  HdHomeRun: {
+    deviceUrl: RedactedUrl,
+    guideUrl: Schema.optionalKey(RedactedUrl),
+    guideFile: Schema.optionalKey(GuideFile),
+  },
   Url: { streamUrl: RedactedUrl },
 }).annotate({ identifier: "SourceConfigView" });
 export type SourceConfigView = typeof SourceConfigView.Type;
@@ -115,7 +119,12 @@ export const viewSourceConfig = (config: SourceConfig): SourceConfigView => {
         hasPassword: config.password !== "",
       };
     case "HdHomeRun":
-      return { _tag: "HdHomeRun", deviceUrl: viewUrl(config.deviceUrl) };
+      return {
+        _tag: "HdHomeRun",
+        deviceUrl: viewUrl(config.deviceUrl),
+        ...(config.guideUrl === undefined ? {} : { guideUrl: viewUrl(config.guideUrl) }),
+        ...(config.guideFile === undefined ? {} : { guideFile: config.guideFile }),
+      };
     case "Url":
       return { _tag: "Url", streamUrl: viewUrl(config.streamUrl) };
   }
@@ -145,7 +154,7 @@ export const viewSource = (source: Source): SourceView => {
 /**
  * A config change. Fields holding secrets may be left out to keep the stored value: the Xtream
  * password, and URLs (which can embed credentials and are only ever shown masked). Switching to
- * another source type needs every field of the new type.
+ * another source type needs every field of the new type; only a guide URL is taken along.
  */
 export const SourceConfigPatch = Schema.TaggedUnion({
   M3u: {
@@ -158,7 +167,12 @@ export const SourceConfigPatch = Schema.TaggedUnion({
     username: Schema.String,
     password: Schema.optionalKey(Schema.String),
   },
-  HdHomeRun: { deviceUrl: Schema.optionalKey(HttpUrl) },
+  HdHomeRun: {
+    deviceUrl: Schema.optionalKey(HttpUrl),
+    /** `null` for both goes back to the device's own guide. */
+    guideUrl: Schema.optionalKey(Schema.NullOr(HttpUrl)),
+    guideFile: Schema.optionalKey(Schema.NullOr(GuideFile)),
+  },
   Url: { streamUrl: Schema.optionalKey(HttpUrl) },
 }).annotate({ identifier: "SourceConfigPatch" });
 export type SourceConfigPatch = typeof SourceConfigPatch.Type;
@@ -172,6 +186,9 @@ export interface MissingSecret {
 
 const missing = (field: string): MissingSecret => ({ _tag: "MissingSecret", field });
 
+const storedGuideUrl = (current: SourceConfig | undefined): string | undefined =>
+  current?._tag === "M3u" || current?._tag === "HdHomeRun" ? current.guideUrl : undefined;
+
 /** Applies a config patch to the stored config, or names the field that has to be sent. */
 export const applySourceConfigPatch = (
   current: SourceConfig | undefined,
@@ -182,7 +199,7 @@ export const applySourceConfigPatch = (
       const stored = current?._tag === "M3u" ? current : undefined;
       const playlistUrl = patch.playlistUrl ?? stored?.playlistUrl;
       if (playlistUrl === undefined) return missing("playlistUrl");
-      const guideUrl = patch.guideUrl === undefined ? stored?.guideUrl : patch.guideUrl;
+      const guideUrl = patch.guideUrl === undefined ? storedGuideUrl(current) : patch.guideUrl;
       return guideUrl === undefined || guideUrl === null
         ? { _tag: "M3u", playlistUrl }
         : { _tag: "M3u", playlistUrl, guideUrl };
@@ -196,9 +213,17 @@ export const applySourceConfigPatch = (
       return { _tag: "Xtream", serverUrl, username: patch.username, password };
     }
     case "HdHomeRun": {
-      const stored = current?._tag === "HdHomeRun" ? current.deviceUrl : undefined;
-      const deviceUrl = patch.deviceUrl ?? stored;
-      return deviceUrl === undefined ? missing("deviceUrl") : { _tag: "HdHomeRun", deviceUrl };
+      const stored = current?._tag === "HdHomeRun" ? current : undefined;
+      const deviceUrl = patch.deviceUrl ?? stored?.deviceUrl;
+      if (deviceUrl === undefined) return missing("deviceUrl");
+      const guideUrl = patch.guideUrl === undefined ? storedGuideUrl(current) : patch.guideUrl;
+      const guideFile = patch.guideFile === undefined ? stored?.guideFile : patch.guideFile;
+      return {
+        _tag: "HdHomeRun",
+        deviceUrl,
+        ...(guideUrl === undefined || guideUrl === null ? {} : { guideUrl }),
+        ...(guideFile === undefined || guideFile === null ? {} : { guideFile }),
+      };
     }
     case "Url": {
       const stored = current?._tag === "Url" ? current.streamUrl : undefined;

@@ -212,6 +212,13 @@ describe("sources", () => {
     expect(changed.json).toMatchObject({
       config: { _tag: "HdHomeRun", deviceUrl: { url: expect.stringContaining(fake.url) } },
     });
+    // Its guide may be a file, by name only: nothing outside the guides folder can be read.
+    const guideFrom = (guideFile: string) =>
+      admin.request("PATCH", `/api/sources/${id}`, { config: { _tag: "HdHomeRun", guideFile } });
+    expect((await guideFrom("../secret.key")).status).toBe(400);
+    expect((await guideFrom("local.xml")).json).toMatchObject({
+      config: { _tag: "HdHomeRun", guideFile: "local.xml" },
+    });
     expect((await admin.request("DELETE", `/api/sources/${id}`)).status).toBe(204);
   });
 

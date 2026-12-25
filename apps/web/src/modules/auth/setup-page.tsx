@@ -191,7 +191,7 @@ function SourceStep({
     kept: "",
   });
   const [touched, setTouched] = useState(false);
-  const errors = sourceErrors(draft, { playlist: false });
+  const errors = sourceErrors(draft);
   const valid = Object.keys(errors).length === 0;
   const set = (patch: Partial<SourceDraft>) => {
     setDraft((before) => ({ ...before, ...patch }));

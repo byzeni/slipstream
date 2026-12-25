@@ -7,6 +7,11 @@ export const HttpUrl = Schema.String.check(
   Schema.isPattern(/^https?:\/\/\S+$/, { title: "http(s) URL" }),
 );
 
+/** A guide file's name in the server's guides folder: a plain name, never a path. */
+export const GuideFile = Schema.String.check(
+  Schema.isPattern(/^[^./\\\0][^/\\\0]*$/, { title: "file name" }),
+);
+
 /**
  * How Slipstream reaches a source, as stored. Only `M3u` is MVP; the others are v1 and later.
  * Holds secrets (the Xtream password, credentials inside URLs): the API never returns it, only
@@ -15,7 +20,12 @@ export const HttpUrl = Schema.String.check(
 export const SourceConfig = Schema.TaggedUnion({
   M3u: { playlistUrl: HttpUrl, guideUrl: Schema.optionalKey(HttpUrl) },
   Xtream: { serverUrl: HttpUrl, username: Schema.String, password: Schema.String },
-  HdHomeRun: { deviceUrl: HttpUrl },
+  /** Its guide is the device's own, unless an XMLTV address or file is given (the file wins). */
+  HdHomeRun: {
+    deviceUrl: HttpUrl,
+    guideUrl: Schema.optionalKey(HttpUrl),
+    guideFile: Schema.optionalKey(GuideFile),
+  },
   Url: { streamUrl: HttpUrl },
 }).annotate({ identifier: "SourceConfig" });
 export type SourceConfig = typeof SourceConfig.Type;

@@ -5,18 +5,31 @@ import {
   SourceConfigPatch,
   type SourceView,
 } from "./secrets.ts";
-import { HttpUrl, Source } from "./source.ts";
+import { GuideFile, HttpUrl, Source } from "./source.ts";
 
 /*
  * The source form every client shows (web and phone): what it holds as typed, how it checks
  * it, and what it sends. Words for its problems are in @slipstream/i18n (`sourceProblemTexts`).
  */
 
+/** The kinds of source the form offers. */
+export type SourceFormType = "M3u" | "HdHomeRun";
+
+/** Where an HDHomeRun's guide comes from: the device's own, an XMLTV address, or a file. */
+export type GuideFrom = "device" | "url" | "file";
+
 /** What the source form holds, as typed. */
 export interface SourceDraft {
+  /** Absent where the form offers no choice: then a bare device address is an HDHomeRun. */
+  readonly type?: SourceFormType;
   readonly name: string;
+  /** The playlist's address, or the HDHomeRun's. */
   readonly playlist: string;
   readonly guide: string;
+  /** For an HDHomeRun; absent means the device's own. */
+  readonly guideFrom?: GuideFrom;
+  /** A file's name in the server's guides folder. */
+  readonly guideFile?: string;
   readonly limit: string;
   readonly kept: string;
   /** Add new streams of groups already added on refresh. Absent means off. */
@@ -49,16 +62,18 @@ export const SourceUpdate = SourceInput.mapFields(Struct.map(Schema.optionalKey)
 export type SourceUpdate = typeof SourceUpdate.Type;
 
 /** What is wrong with one field of the form. */
-export type SourceProblem = "nameMissing" | "urlInvalid";
+export type SourceProblem = "nameMissing" | "urlInvalid" | "fileInvalid";
 
 /** The form's problems, per field. */
 export interface SourceProblems {
   readonly name?: SourceProblem;
   readonly playlist?: SourceProblem;
   readonly guide?: SourceProblem;
+  readonly guideFile?: SourceProblem;
 }
 
 const httpUrl = Schema.is(HttpUrl);
+const guideFileName = Schema.is(GuideFile);
 
 /** True for an absolute http(s) address once trimmed: what the contract's `HttpUrl` accepts. */
 export const isHttpUrl = (value: string): boolean => httpUrl(value.trim());
@@ -90,17 +105,30 @@ const isDeviceAddress = (form: Pick<SourceDraft, "playlist" | "guide">): boolean
   form.guide.trim() === "" &&
   /^https?:\/\/[^/?#\s]+(?:\/(?:lineup\.(?:m3u|json|xml))?)?$/iu.test(form.playlist.trim());
 
+/** The kind of source the form stands for: the one chosen, else read off the address. */
+const typeOf = (form: Pick<SourceDraft, "type" | "playlist" | "guide">): SourceFormType =>
+  form.type ?? (isDeviceAddress(form) ? "HdHomeRun" : "M3u");
+
 /** Whether the source's own channel numbers are to be used, as the form's switch shows it. */
 export const usesSourceNumbers = (
-  form: Pick<SourceDraft, "playlist" | "guide" | "useSourceNumbers">,
-): boolean => form.useSourceNumbers ?? isDeviceAddress(form);
+  form: Pick<SourceDraft, "type" | "playlist" | "guide" | "useSourceNumbers">,
+): boolean => form.useSourceNumbers ?? typeOf(form) === "HdHomeRun";
+
+/** A device's address without its lineup's path. */
+const deviceUrlOf = (address: string): string =>
+  address.trim().replace(/\/(?:lineup\.\w+)?$/iu, "");
 
 /** The config the form's addresses stand for. */
-const configOf = (form: Pick<SourceDraft, "playlist" | "guide">) => {
+const configOf = (form: SourceDraft) => {
   const playlist = form.playlist.trim();
   const guide = form.guide.trim();
-  return isDeviceAddress(form)
-    ? ({ _tag: "HdHomeRun", deviceUrl: playlist.replace(/\/(?:lineup\.\w+)?$/iu, "") } as const)
+  return typeOf(form) === "HdHomeRun"
+    ? ({
+        _tag: "HdHomeRun",
+        deviceUrl: deviceUrlOf(playlist),
+        ...(form.guideFrom === "url" ? { guideUrl: guide } : {}),
+        ...(form.guideFrom === "file" ? { guideFile: form.guideFile?.trim() ?? "" } : {}),
+      } as const)
     : ({
         _tag: "M3u",
         playlistUrl: playlist,
@@ -108,15 +136,46 @@ const configOf = (form: Pick<SourceDraft, "playlist" | "guide">) => {
       } as const);
 };
 
+/** The addresses a source is stored with, as the form shows them. */
+const storedAddresses = (
+  source: SourceView | undefined,
+): { readonly address?: RedactedUrl | undefined; readonly guide?: RedactedUrl | undefined } => {
+  const config = source?.config;
+  if (config?._tag === "M3u") return { address: config.playlistUrl, guide: config.guideUrl };
+  if (config?._tag === "HdHomeRun") return { address: config.deviceUrl, guide: config.guideUrl };
+  return {};
+};
+
+/** Write-only addresses that stay stored while their field is empty, masked, for its hint. */
+export interface KeptAddresses {
+  readonly playlist?: string;
+  readonly guide?: string;
+}
+
+/** What `sourceEdit` leaves to the server: the main address only while the kind stays the same. */
+export const keptAddresses = (source: SourceView | undefined, form: SourceDraft): KeptAddresses => {
+  const { address, guide } = storedAddresses(source);
+  return {
+    ...(address?.hasCredentials === true && source?.config._tag === typeOf(form)
+      ? { playlist: address.url }
+      : {}),
+    ...(guide?.hasCredentials === true ? { guide: guide.url } : {}),
+  };
+};
+
 /** The form as it opens: empty for a new source, else the source as stored. */
 export const sourceDraftOf = (source: SourceView | undefined): SourceDraft => {
-  const config = source?.config._tag === "M3u" ? source.config : undefined;
+  const { address, guide } = storedAddresses(source);
+  const guideFile = source?.config._tag === "HdHomeRun" ? (source.config.guideFile ?? "") : "";
+  const form = { playlist: addressField(address).initial, guide: addressField(guide).initial };
+  const device =
+    source?.config._tag === "HdHomeRun" || (guide === undefined && isDeviceAddress(form));
   return {
+    type: device ? "HdHomeRun" : "M3u",
     name: source?.name ?? "",
-    playlist: addressField(
-      source?.config._tag === "HdHomeRun" ? source.config.deviceUrl : config?.playlistUrl,
-    ).initial,
-    guide: addressField(config?.guideUrl).initial,
+    ...form,
+    guideFrom: guideFile !== "" ? "file" : guide === undefined ? "device" : "url",
+    guideFile,
     limit: source?.maxStreams === undefined ? "" : String(source.maxStreams),
     kept: source?.keptForRecordings === undefined ? "" : String(source.keptForRecordings),
     autoAddNew: source?.autoAddNew ?? false,
@@ -145,14 +204,25 @@ export const sourceInput = (draft: SourceDraft): SourceInput => {
 /** Problems with the form, per field; addresses that stay stored need no new value. */
 export const sourceDraftProblems = (
   draft: SourceDraft,
-  keep: { readonly playlist: boolean },
-): SourceProblems => ({
-  ...(draft.name.trim() === "" ? { name: "nameMissing" } : {}),
-  ...((keep.playlist && draft.playlist.trim() === "") || isHttpUrl(draft.playlist)
-    ? {}
-    : { playlist: "urlInvalid" }),
-  ...(draft.guide.trim() === "" || isHttpUrl(draft.guide) ? {} : { guide: "urlInvalid" }),
-});
+  kept: KeptAddresses = {},
+): SourceProblems => {
+  const device = typeOf(draft) === "HdHomeRun";
+  // A playlist may name its guide itself; an HDHomeRun's is only asked for when it was chosen.
+  const guideMayBeEmpty = !device || draft.guideFrom !== "url" || kept.guide !== undefined;
+  const guideUnused = device && draft.guideFrom !== "url";
+  return {
+    ...(draft.name.trim() === "" ? { name: "nameMissing" } : {}),
+    ...((kept.playlist !== undefined && draft.playlist.trim() === "") || isHttpUrl(draft.playlist)
+      ? {}
+      : { playlist: "urlInvalid" }),
+    ...(guideUnused || (guideMayBeEmpty && draft.guide.trim() === "") || isHttpUrl(draft.guide)
+      ? {}
+      : { guide: "urlInvalid" }),
+    ...(device && draft.guideFrom === "file" && !guideFileName(draft.guideFile?.trim())
+      ? { guideFile: "fileInvalid" }
+      : {}),
+  };
+};
 
 /**
  * What an edit sends. Untouched write-only addresses are left out so the server keeps them;
@@ -174,12 +244,23 @@ export const sourceEdit = (source: SourceView, form: SourceDraft): SourceUpdate 
       ? {}
       : { useSourceNumbers: form.useSourceNumbers }),
   };
-  if (source.config._tag === "HdHomeRun") return { ...base, config: configOf(form) };
-  if (source.config._tag !== "M3u") return base;
+  if (source.config._tag !== "M3u" && source.config._tag !== "HdHomeRun") return base;
   const guideStored = addressField(source.config.guideUrl);
-  if (isDeviceAddress(form) && !guideStored.writeOnly) return { ...base, config: configOf(form) };
   const playlist = form.playlist.trim();
   const guide = form.guide.trim();
+  if (typeOf(form) === "HdHomeRun") {
+    const from = form.guideFrom ?? "device";
+    return {
+      ...base,
+      config: {
+        _tag: "HdHomeRun",
+        ...(playlist === "" ? {} : { deviceUrl: deviceUrlOf(playlist) }),
+        // An empty address field means a write-only one that stays as stored.
+        ...(from === "url" ? (guide === "" ? {} : { guideUrl: guide }) : { guideUrl: null }),
+        guideFile: from === "file" ? (form.guideFile?.trim() ?? "") : null,
+      },
+    };
+  }
   let guideUrl: string | null | undefined;
   if (guide !== "") guideUrl = guide;
   else if (!guideStored.writeOnly && source.config.guideUrl !== undefined) guideUrl = null;

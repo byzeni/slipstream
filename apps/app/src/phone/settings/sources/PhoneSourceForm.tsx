@@ -1,8 +1,10 @@
 import type { SourceCheck } from "@slipstream/api";
 import {
-  addressField,
+  type GuideFrom,
+  keptAddresses,
   type SourceDraft,
   sourceDraftOf,
+  type SourceFormType,
   sourceDraftProblems,
   sourceEdit,
   sourceInput,
@@ -19,7 +21,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from "r
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { sourceProblem } from "../../../api/failure.ts";
 import { readProblem } from "../../../api/failure.ts";
-import { ActionRow, FormField, Panel } from "../../ui/settings.tsx";
+import { ActionRow, Field, FormField, Panel } from "../../ui/settings.tsx";
 import { AdminOnly, PageStatus } from "../../ui/PageStatus.tsx";
 import { useApiQueries } from "../../../data/hooks.ts";
 import { useSession } from "../../../session/session-context.ts";
@@ -39,6 +41,33 @@ type TestOutcome =
   | { readonly kind: "found"; readonly check: SourceCheck }
   | { readonly kind: "failed"; readonly text: string };
 
+/** One of a few options, as rows with a tick at the chosen one. */
+const Choice = <V extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  readonly label: string;
+  readonly value: V;
+  readonly options: ReadonlyArray<readonly [V, string]>;
+  readonly onChange: (value: V) => void;
+}) => (
+  <Field label={label}>
+    <Panel inset={false}>
+      {options.map(([option, title]) => (
+        <ActionRow
+          key={option}
+          icon="tv"
+          title={title}
+          trailing={option === value ? "check" : undefined}
+          onPress={() => onChange(option)}
+        />
+      ))}
+    </Panel>
+  </Field>
+);
+
 /**
  * The form itself, as the web's: name, playlist and guide addresses, streams at once and kept
  * for recordings. Problems show once Save or Test was pressed. A new source can be tested
@@ -54,16 +83,14 @@ const SourceFormBody = ({ source }: { readonly source: SourceView | undefined })
   const refreshAfter = useRefreshAfterChange();
   const client = useQueryClient();
   const pickerQueries = usePickerQueries();
-  const playlistStored =
-    source?.config._tag === "M3u" ? addressField(source.config.playlistUrl) : undefined;
   const [draft, setDraft] = useState<SourceDraft>(() => sourceDraftOf(source));
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState<"save" | "test" | undefined>(undefined);
   const [test, setTest] = useState<TestOutcome | undefined>(undefined);
   const [saveError, setSaveError] = useState<string | undefined>(undefined);
-  const errors = sourceProblemTexts(
-    sourceDraftProblems(draft, { playlist: playlistStored?.writeOnly ?? false }),
-  );
+  const device = draft.type === "HdHomeRun";
+  const keeps = keptAddresses(source, draft);
+  const errors = sourceProblemTexts(sourceDraftProblems(draft, keeps));
   const valid = Object.keys(errors).length === 0;
   const shown = (error: string | undefined) => (touched ? error : undefined);
   const set = (patch: Partial<SourceDraft>) => {
@@ -167,27 +194,68 @@ const SourceFormBody = ({ source }: { readonly source: SourceView | undefined })
           autoFocus={source === undefined}
           returnKeyType="next"
         />
+        <Choice<SourceFormType>
+          label={m.source_type()}
+          value={draft.type ?? "M3u"}
+          options={[
+            ["M3u", m.source_kind_m3u()],
+            ["HdHomeRun", m.source_kind_hdhomerun()],
+          ]}
+          onChange={(type) => set({ type })}
+        />
         <FormField
-          label={m.source_playlist_url()}
+          label={device ? m.source_device_url() : m.source_playlist_url()}
           value={draft.playlist}
           onChangeText={(playlist) => set({ playlist })}
           keyboardType="url"
-          placeholder={m.source_playlist_placeholder()}
+          placeholder={device ? "" : m.source_playlist_placeholder()}
           hint={
-            playlistStored?.writeOnly === true && source?.config._tag === "M3u"
-              ? m.source_url_keep_hint({ url: source.config.playlistUrl.url })
-              : m.source_playlist_hint()
+            keeps.playlist === undefined
+              ? device
+                ? m.source_device_hint()
+                : undefined
+              : m.source_url_keep_hint({ url: keeps.playlist })
           }
           error={shown(errors.playlist)}
         />
-        <FormField
-          label={m.source_guide_url()}
-          value={draft.guide}
-          onChangeText={(guide) => set({ guide })}
-          keyboardType="url"
-          placeholder={m.source_guide_placeholder()}
-          error={shown(errors.guide)}
-        />
+        {device ? (
+          <Choice<GuideFrom>
+            label={m.source_guide_from()}
+            value={draft.guideFrom ?? "device"}
+            options={[
+              ["device", m.source_guide_device()],
+              ["url", m.source_guide_from_url()],
+              ["file", m.source_guide_from_file()],
+            ]}
+            onChange={(guideFrom) => set({ guideFrom })}
+          />
+        ) : null}
+        {device && draft.guideFrom === "file" ? (
+          <FormField
+            label={m.source_guide_file()}
+            value={draft.guideFile ?? ""}
+            onChangeText={(guideFile) => set({ guideFile })}
+            hint={m.source_guide_file_hint()}
+            error={shown(errors.guideFile)}
+          />
+        ) : null}
+        {device && draft.guideFrom !== "url" ? null : (
+          <FormField
+            label={m.source_guide_url()}
+            value={draft.guide}
+            onChangeText={(guide) => set({ guide })}
+            keyboardType="url"
+            placeholder={m.source_guide_placeholder()}
+            hint={
+              keeps.guide === undefined
+                ? device
+                  ? m.source_guide_fill_hint()
+                  : undefined
+                : m.source_url_keep_hint({ url: keeps.guide })
+            }
+            error={shown(errors.guide)}
+          />
+        )}
         <View style={{ flexDirection: "row", gap: 0.8 * em }}>
           <View style={{ flex: 1 }}>
             <FormField

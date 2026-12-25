@@ -2,6 +2,8 @@
  * The M3U + XMLTV source adapter: fetches a playlist and its guide over HTTP with the source's
  * own headers and user agent, timeouts and retries, then parses and cleans them.
  */
+import { createReadStream } from "node:fs";
+import { basename } from "node:path";
 import { Context, Data, Duration, Effect, Layer, Schedule, Schema, Stream } from "effect";
 import {
   FetchHttpClient,
@@ -11,7 +13,14 @@ import {
 } from "effect/http";
 import { cleanGuide, compileRewrites, RewriteRule, type CleanupReport } from "./cleanup.ts";
 import { mayReceiveHeaders, stripUrl } from "./credentials.ts";
-import { DeviceInfo, deviceGuide, devicePlaylist, Lineup } from "./hdhomerun.ts";
+import {
+  DeviceInfo,
+  deviceGuide,
+  devicePlaylist,
+  fillGuide,
+  type Guide,
+  Lineup,
+} from "./hdhomerun.ts";
 import { parseM3u, type M3uPlaylist } from "./m3u.ts";
 import {
   collectXmltv,
@@ -30,6 +39,8 @@ export const M3uXmltvConfig = Schema.Struct({
   playlistUrl: Schema.String,
   /** Guide URL; when absent the playlist's `url-tvg` / `x-tvg-url` is used. */
   guideUrl: Schema.optionalKey(Schema.String),
+  /** For an HDHomeRun: a guide file on the server, as a full path, instead of `guideUrl`. */
+  guideFile: Schema.optionalKey(Schema.String),
   userAgent: Schema.optionalKey(Schema.String),
   /**
    * Extra request headers, e.g. `Referer` or an auth header. Sent with the playlist, and with
@@ -298,6 +309,98 @@ const resolveGuideUrl = (
     : Effect.succeed(url);
 };
 
+/** The events in a guide's bytes, gzipped or not; `from` names it in errors. */
+const parseGuide = (
+  bytes: Stream.Stream<Uint8Array, SourceError>,
+  from: string,
+  onError: (error: unknown) => SourceError,
+  maxGuideBytes: number,
+  onExceeded: () => SourceError,
+): Stream.Stream<XmltvEvent, SourceError> =>
+  // Counted after decompression, so a small gzip that inflates without end is cut off too.
+  parseXmltvStream(capBytes(gunzipIfCompressed(bytes, onError), maxGuideBytes, onExceeded)).pipe(
+    Stream.mapError((error) =>
+      error instanceof SourceError
+        ? error
+        : new SourceError({
+            reason: "invalid-guide",
+            message: `${from}: ${error.message}`,
+            url: from,
+          }),
+    ),
+  );
+
+/** The events of a guide file on the server. */
+const streamGuideFile = (
+  config: M3uXmltvConfig,
+  path: string,
+): Stream.Stream<XmltvEvent, SourceError> => {
+  const { maxGuideBytes } = settings(config);
+  const name = basename(path);
+  const invalid = (error: unknown) =>
+    error instanceof SourceError
+      ? error
+      : new SourceError({
+          reason: "invalid-guide",
+          message: `could not read the guide file ${name}: ${error instanceof Error ? error.message : String(error)}`,
+        });
+  const bytes = Stream.suspend(() =>
+    Stream.fromAsyncIterable<Uint8Array, SourceError>(createReadStream(path), invalid),
+  );
+  return parseGuide(
+    bytes,
+    name,
+    invalid,
+    maxGuideBytes,
+    () =>
+      new SourceError({
+        reason: "too-large",
+        message: `the guide file ${name} is larger than ${Math.round(maxGuideBytes / MB)} MB`,
+        limitBytes: maxGuideBytes,
+      }),
+  );
+};
+
+/** Collects and cleans a guide; `from` is what it is called afterwards. */
+const readGuide = (
+  config: M3uXmltvConfig,
+  from: string,
+  events: Stream.Stream<XmltvEvent, SourceError>,
+  onTimeout: () => SourceError,
+): Effect.Effect<FetchedGuide, SourceError> => {
+  const { guideTimeout, retry } = settings(config);
+  return Effect.gen(function* () {
+    const rewrites = yield* compileRewrites(config.rewrites ?? []).pipe(
+      Effect.mapError(
+        (error) =>
+          new SourceError({
+            reason: "invalid-config",
+            message: `rewrite rule ${error.index + 1}: ${error.message}`,
+          }),
+      ),
+    );
+    const parsed = yield* collectXmltv(events).pipe(
+      Effect.timeoutOrElse({
+        duration: guideTimeout,
+        orElse: () => Effect.fail(onTimeout()),
+      }),
+      // A failed connect, or a body that fails halfway, is fetched again from the start.
+      Effect.retry(retry),
+    );
+    const cleaned = cleanGuide(parsed, {
+      removeDuplicates: config.removeDuplicates,
+      rewrites,
+    });
+    return {
+      url: from,
+      channels: cleaned.channels,
+      programmes: cleaned.programmes,
+      issues: parsed.issues,
+      cleanup: cleaned.report,
+    };
+  });
+};
+
 const makeAdapter = Effect.gen(function* () {
   const client = yield* HttpClient.HttpClient;
 
@@ -435,7 +538,7 @@ const makeAdapter = Effect.gen(function* () {
   ): Stream.Stream<XmltvEvent, SourceError> => {
     const { timeout, maxGuideBytes } = settings(config);
     const exceeded = () => tooLarge(url, "guide", maxGuideBytes);
-    const bytes = Stream.unwrap(
+    const download = Stream.unwrap(
       open(config, url).pipe(
         Effect.tap((response) => checkDeclaredLength(response, maxGuideBytes, exceeded)),
         Effect.map((response) =>
@@ -449,64 +552,30 @@ const makeAdapter = Effect.gen(function* () {
         ),
       ),
     );
-    // Counted after decompression, so a small gzip that inflates without end is cut off too.
-    const xml = capBytes(gunzipIfCompressed(bytes, transportError(url)), maxGuideBytes, exceeded);
-    return parseXmltvStream(xml).pipe(
-      Stream.mapError((error) =>
-        error instanceof SourceError
-          ? error
-          : new SourceError({
-              reason: "invalid-guide",
-              message: `${stripUrl(url)}: ${error.message}`,
-              url: stripUrl(url),
-            }),
-      ),
-    );
+    return parseGuide(download, stripUrl(url), transportError(url), maxGuideBytes, exceeded);
   };
 
   const fetchGuideFrom = (
     config: M3uXmltvConfig,
     url: string,
-  ): Effect.Effect<FetchedGuide, SourceError> => {
-    const { guideTimeout, retry } = settings(config);
-    return Effect.gen(function* () {
-      const rewrites = yield* compileRewrites(config.rewrites ?? []).pipe(
-        Effect.mapError(
-          (error) =>
-            new SourceError({
-              reason: "invalid-config",
-              message: `rewrite rule ${error.index + 1}: ${error.message}`,
-            }),
-        ),
-      );
-      const parsed = yield* collectXmltv(streamGuideFrom(config, url)).pipe(
-        Effect.timeoutOrElse({
-          duration: guideTimeout,
-          orElse: () => Effect.fail(timeoutError(url, "guide download")()),
-        }),
-        // A failed connect, or a body that fails halfway, is fetched again from the start.
-        Effect.retry(retry),
-      );
-      const cleaned = cleanGuide(parsed, {
-        removeDuplicates: config.removeDuplicates,
-        rewrites,
-      });
-      return {
-        url: stripUrl(url),
-        channels: cleaned.channels,
-        programmes: cleaned.programmes,
-        issues: parsed.issues,
-        cleanup: cleaned.report,
-      };
-    });
-  };
+  ): Effect.Effect<FetchedGuide, SourceError> =>
+    readGuide(
+      config,
+      stripUrl(url),
+      streamGuideFrom(config, url),
+      timeoutError(url, "guide download"),
+    );
+
+  const fetchGuide = (config: M3uXmltvConfig, playlist?: M3uPlaylist) =>
+    resolveGuideUrl(config, playlist).pipe(Effect.flatMap((url) => fetchGuideFrom(config, url)));
 
   return {
     fetchPlaylist,
     /**
      * An HDHomeRun's channels and guide, from its address (`config.playlistUrl`). The guide comes
      * from HDHomeRun's own service, with a key the device hands out and changes: it is read anew
-     * on every refresh and never stored.
+     * on every refresh and never stored. A guide the admin chose (`guideFile` or `guideUrl`)
+     * comes first; the device's own then fills in the channels that one leaves out.
      */
     refreshHdHomeRun: (
       config: M3uXmltvConfig,
@@ -516,19 +585,40 @@ const makeAdapter = Effect.gen(function* () {
         const at = (path: string) => new URL(path, config.playlistUrl).href;
         const lineup = yield* fetchDeviceJson(config, at("/lineup.json"), Lineup);
         const { DeviceAuth } = yield* fetchDeviceJson(config, at("/discover.json"), DeviceInfo);
-        // Without `guideUrl` in the config the source's own headers stay with the device.
-        const guide = yield* fetchGuideFrom(
+        // Not the config's `guideUrl`, so the source's own headers stay with the device.
+        const fetchOwn = fetchGuideFrom(
           config,
           `${guideApi}?DeviceAuth=${encodeURIComponent(DeviceAuth)}`,
+        ).pipe(Effect.map((guide) => ({ ...guide, ...deviceGuide(lineup, guide) })));
+        if (config.guideFile === undefined && config.guideUrl === undefined) {
+          const own = yield* fetchOwn;
+          return { playlist: devicePlaylist(lineup, own.channels), guide: own };
+        }
+        const chosen =
+          config.guideFile === undefined
+            ? yield* fetchGuide(config)
+            : yield* readGuide(
+                config,
+                basename(config.guideFile),
+                streamGuideFile(config, config.guideFile),
+                () =>
+                  new SourceError({
+                    reason: "invalid-guide",
+                    message: "reading the guide file timed out",
+                  }),
+              );
+        const wanted = deviceGuide(lineup, chosen);
+        // Only a fill-in here: without it the chosen guide still counts.
+        const own = yield* fetchOwn.pipe(
+          Effect.orElseSucceed((): Guide => ({ channels: [], programmes: [] })),
         );
         return {
-          playlist: devicePlaylist(lineup, guide.channels),
-          guide: { ...guide, ...deviceGuide(lineup, guide) },
+          playlist: devicePlaylist(lineup, [...wanted.channels, ...own.channels]),
+          guide: { ...chosen, ...fillGuide(wanted, own) },
         };
       }),
     /** Downloads, parses and cleans the guide, retrying the whole download on failure. */
-    fetchGuide: (config: M3uXmltvConfig, playlist?: M3uPlaylist) =>
-      resolveGuideUrl(config, playlist).pipe(Effect.flatMap((url) => fetchGuideFrom(config, url))),
+    fetchGuide,
     /** Playlist first (it may name the guide URL), then the guide. */
     refresh: (config: M3uXmltvConfig): Effect.Effect<SourceSnapshot, SourceError> =>
       Effect.gen(function* () {

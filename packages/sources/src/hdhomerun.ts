@@ -29,6 +29,9 @@ type Lineup = typeof Lineup.Type;
  */
 const guideId = (number: string): string => `hdhomerun:${number}`;
 
+/** A broadcast number the way the device writes it: other guides say "2-1" for 2.1. */
+const deviceNumber = (name: string): string => name.replace(/^(\d+)-(\d+)$/u, "$1.$2");
+
 /**
  * The device's numbers for each guide channel, which the guide lists among the display names. A
  * station sent out twice (2.1 and its ATSC 3.0 twin 102.1) is one guide channel with both.
@@ -41,20 +44,20 @@ const numbersByChannel = (
   return new Map(
     channels.map((channel) => [
       channel.id,
-      channel.displayNames.filter((name) => free.delete(name)),
+      channel.displayNames.map(deviceNumber).filter((number) => free.delete(number)),
     ]),
   );
 };
 
-/** The channels Slipstream can play, named like the device's own playlist ("11.1 KHOU-HD"). */
+/**
+ * The channels Slipstream can play, named like the device's own playlist ("11.1 KHOU-HD"), with
+ * the logos of `channels` (as `deviceGuide` gives them).
+ */
 export const devicePlaylist = (
   lineup: Lineup,
   channels: ReadonlyArray<XmltvChannel>,
 ): M3uPlaylist => {
-  const numbers = numbersByChannel(lineup, channels);
-  const logos = new Map(
-    channels.flatMap(({ id, icon }) => (numbers.get(id) ?? []).map((number) => [number, icon])),
-  );
+  const logos = new Map(channels.map(({ id, icon }) => [id, icon]));
   return {
     guideUrls: [],
     attributes: {},
@@ -66,7 +69,7 @@ export const devicePlaylist = (
         url: entry.URL,
         duration: -1,
         tvgId: guideId(entry.GuideNumber),
-        tvgLogo: logos.get(entry.GuideNumber),
+        tvgLogo: logos.get(guideId(entry.GuideNumber)),
         groupTitle: entry.Favorite === 1 ? "Favorites" : undefined,
         channelNumber: entry.GuideNumber,
         attributes: {},
@@ -75,14 +78,29 @@ export const devicePlaylist = (
   };
 };
 
+/** A guide's channels and programmes. */
+export interface Guide {
+  readonly channels: ReadonlyArray<XmltvChannel>;
+  readonly programmes: ReadonlyArray<XmltvProgramme>;
+}
+
+/** A guide the admin chose, with the device's own for the channels it has no programmes for. */
+export const fillGuide = (chosen: Guide, own: Guide): Guide => {
+  const covered = new Set(chosen.programmes.map(({ channel }) => channel));
+  return {
+    channels: [
+      ...chosen.channels.filter(({ id }) => covered.has(id)),
+      ...own.channels.filter(({ id }) => !covered.has(id)),
+    ],
+    programmes: [
+      ...chosen.programmes,
+      ...own.programmes.filter(({ channel }) => !covered.has(channel)),
+    ],
+  };
+};
+
 /** The guide of the device's channels, under the ids `devicePlaylist` gives them. */
-export const deviceGuide = (
-  lineup: Lineup,
-  guide: {
-    readonly channels: ReadonlyArray<XmltvChannel>;
-    readonly programmes: ReadonlyArray<XmltvProgramme>;
-  },
-) => {
+export const deviceGuide = (lineup: Lineup, guide: Guide): Guide => {
   const numbers = numbersByChannel(lineup, guide.channels);
   return {
     channels: guide.channels.flatMap((channel) =>
