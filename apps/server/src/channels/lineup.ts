@@ -154,8 +154,8 @@ const keyOf = (at: Pick<ChannelRow, "number" | "subNumber">) => `${at.number}.${
 
 /**
  * Gives every live channel whose first stream is `sourceId`'s the number that source lists it
- * under. A number another channel holds, or that two of them share, stays with the first; the
- * channel left without it keeps the one it has.
+ * under. A number another channel holds, or that two of them share, stays with the first in the
+ * lineup; the channel left without it keeps the one it has.
  */
 export const applySourceNumbers = (tx: Transaction, sourceId: string) =>
   Effect.gen(function* () {
@@ -171,7 +171,13 @@ export const applySourceNumbers = (tx: Transaction, sourceId: string) =>
       .leftJoin(channelStreams, eq(channelStreams.channelId, channels.id))
       .leftJoin(sourceStreams, eq(sourceStreams.id, channelStreams.sourceStreamId))
       .where(liveChannel)
-      .orderBy(asc(channelStreams.priority), asc(channels.id));
+      .orderBy(
+        asc(channelStreams.priority),
+        sql`${channels.number} IS NULL`,
+        asc(channels.number),
+        asc(channels.subNumber),
+        asc(channels.id),
+      );
     const lineup = [
       ...new Map(rows.toReversed().map((row) => [row.id, row])).values(),
     ].toReversed();
