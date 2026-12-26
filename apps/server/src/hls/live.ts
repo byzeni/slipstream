@@ -164,7 +164,8 @@ const seconds = (ms: number) => (ms / 1000).toFixed(3);
 /**
  * The live playlist of a channel: every segment that started within `dvrWindowMs` of `now`,
  * across captures; `undefined` while there is none. `segmentUri` makes the segment linker for
- * the playlist's target duration (in seconds; segment grants reach a few of them ahead).
+ * the playlist's target duration (in seconds) and its live edge: where the newest segment ends,
+ * or `now` when that is later. Segment grants reach a few target durations past the edge.
  */
 export const channelLivePlaylist = (
   db: Database,
@@ -172,7 +173,7 @@ export const channelLivePlaylist = (
     readonly channelId: string;
     readonly now: number;
     readonly dvrWindowMs: number;
-    readonly segmentUri: (targetSeconds: number) => (segment: Segment) => string;
+    readonly segmentUri: (targetSeconds: number, edgeMs: number) => (segment: Segment) => string;
   },
 ) =>
   Effect.gen(function* () {
@@ -209,7 +210,10 @@ export const channelLivePlaylist = (
       (yield* breaksIn(db, first.captureId, first.sequence));
     const breaks = discontinuities(window, GAP_TOLERANCE_MS);
     const target = Math.max(1, Math.ceil(Math.max(...window.map((s) => s.durationMs)) / 1000));
-    const link = input.segmentUri(target);
+    // An upstream that sent buffered media on connect leaves the segments ahead of the clock
+    // (`segment-index.ts`): what the playlist lists must open all the same.
+    const edge = Math.max(input.now, ...window.map((s) => s.startMs + s.durationMs));
+    const link = input.segmentUri(target, edge);
     const lines = [
       "#EXTM3U",
       "#EXT-X-VERSION:3",

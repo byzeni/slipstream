@@ -114,10 +114,13 @@ const makeHls = Effect.gen(function* () {
         channelId,
         now,
         dvrWindowMs,
-        segmentUri: (targetSeconds) =>
+        segmentUri: (targetSeconds, edgeMs) =>
           segmentUri(
             grant,
-            { fromMs: now - dvrWindowMs, toMs: now + LIVE_GRANT_TARGETS * targetSeconds * 1000 },
+            {
+              fromMs: now - dvrWindowMs,
+              toMs: edgeMs + LIVE_GRANT_TARGETS * targetSeconds * 1000,
+            },
             sessionId,
           ),
       });

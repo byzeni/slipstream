@@ -607,6 +607,12 @@ describe("live and range playlists", () => {
       return url;
     };
 
+    // Segments ahead of the clock (an upstream that burst buffered media) open once listed.
+    const ahead = await fetchPlaylist(playlistUrl);
+    const newest = segmentUris(ahead.body).at(-1);
+    expect(newest).toContain("/101.ts");
+    expect((await fetch(new URL(newest!, ahead.url))).status).toBe(200);
+
     // The guest loses the channel: its next playlist request is refused, and its old links
     // reach no further than their window.
     expect(
