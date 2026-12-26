@@ -6,7 +6,14 @@ import {
   recordingGapSummary,
   type UserId,
 } from "@slipstream/domain";
-import { type ConflictWords, conflictText, conflictTitle, m, rerunText } from "@slipstream/i18n";
+import {
+  type ConflictWords,
+  conflictText,
+  conflictTitle,
+  failureText,
+  m,
+  rerunText,
+} from "@slipstream/i18n";
 import { householdZone } from "./zone.ts";
 
 /*
@@ -34,11 +41,14 @@ type TextEntry = Pick<
 export interface ProblemLine {
   readonly failed: boolean;
   readonly text: string;
+  /** The line under a title that already says "Tagesschau failed": only the why, or the repeat. */
+  readonly detail: string;
 }
 
 /**
- * The recording's problem as the web's recording page says it: "Recording failed", or "2 min
- * missing · Recording the repeat today 00:00". Nothing for a good recording.
+ * The recording's problem: why nothing was captured ("The source sent no picture for the whole
+ * slot."), "Recording failed" with the state of its repeat, or "2 min missing · Recording the
+ * repeat today 00:00". Nothing for a good recording.
  */
 export const problemLine = (
   entry: TextEntry,
@@ -48,13 +58,18 @@ export const problemLine = (
   if (!isProblemRecording(entry)) return undefined;
   const summary = recordingGapSummary(entry);
   const rerun = rerunText(entry, now, householdZone(), entries);
-  const first = summary.failed
-    ? m.library_problem_failed()
-    : m.library_card_missing({ seconds: Math.round(summary.missingMs / 1000) });
-  return {
-    failed: summary.failed,
-    text: [first, rerun].filter((part) => part !== undefined).join(" · "),
-  };
+  if (summary.failed) {
+    const why = failureText(summary);
+    return {
+      failed: true,
+      text: rerun === undefined ? why : `${m.library_problem_failed()} · ${rerun}`,
+      detail: rerun ?? why,
+    };
+  }
+  const text = [m.library_card_missing({ seconds: Math.round(summary.missingMs / 1000) }), rerun]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+  return { failed: false, text, detail: text };
 };
 
 /**
@@ -130,7 +145,7 @@ export const todoItems = (data: TodoData): readonly TodoItem[] => {
         : repeat
           ? m.home_issue_gaps_title({ title: entry.title })
           : m.library_incomplete_title({ title: entry.title }),
-      text: problem?.text ?? "",
+      text: problem?.detail ?? "",
     };
   });
   const conflicts = data.admin

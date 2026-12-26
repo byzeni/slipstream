@@ -2,12 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import type { RecordingEntry } from "@slipstream/api";
 import { useQueries } from "~/api/hooks.ts";
 import { useViewer } from "~/api/viewer.ts";
+import { useIssues } from "~/modules/home/use-issues.ts";
 import { useRememberedCount } from "~/ui/skeleton-state.ts";
-import { isProblemRecording } from "@slipstream/domain";
 
 /**
- * The shell's own reads: the problem count on the Recordings tab and the running recordings for
- * the recording pill. Both come from the one recordings list (SPEC §7.9: counts from one source).
+ * The shell's own reads: the problem count on the Recordings tab, from the one issue list the
+ * Problems tab and Needs attention use (SPEC §7.9), and the running recordings for the pill.
  * While the list loads the count is the one this browser saw last, so the tab keeps its width.
  */
 export function useShellData(): {
@@ -18,11 +18,8 @@ export function useShellData(): {
   const queries = useQueries();
   const { data } = useQuery(queries.recordings());
   const list = data ?? [];
-  const problems = useRememberedCount(
-    "nav.problems",
-    data === undefined ? undefined : list.filter(isProblemRecording).length,
-    0,
-  );
+  const issues = useIssues();
+  const problems = useRememberedCount("nav.problems", issues.loading ? undefined : issues.count, 0);
   return {
     problems,
     lineupProblems: useLineupProblems(),

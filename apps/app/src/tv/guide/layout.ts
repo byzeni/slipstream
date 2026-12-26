@@ -82,6 +82,17 @@ export const cellRect = (
   return { left, width, textInset };
 };
 
+/**
+ * How wide an airing cell's elapsed bar is: to the now line, in pixels. A share of the cell would
+ * be taken of the room inside its padding, and end short of now.
+ */
+export const elapsedWidth = (
+  rect: Pick<CellRect, "left" | "width">,
+  layout: Pick<GuideLayout, "pxPerMs">,
+  origin: number,
+  now: number,
+): number => Math.min(rect.width, Math.max(0, (now - origin) * layout.pxPerMs - rect.left));
+
 /** Short programmes drop their time line (under 20 minutes, as in the mockup). */
 export const showsTimeLine = (cell: WindowCell): boolean =>
   cell.focused || cell.programme.end - cell.programme.start >= 20 * 60_000;

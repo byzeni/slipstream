@@ -47,6 +47,7 @@ import { useNow } from "../../ui/use-now.ts";
 import { useDigitKeys } from "../digit-keys.ts";
 import { Rail } from "../Rail.tsx";
 import { RecordSheet } from "../../record/RecordSheet.tsx";
+import { TvNoGuide } from "../TvNoGuide.tsx";
 import { TvSkeleton, TvStatus } from "../TvStatus.tsx";
 import { WatchChoiceSheet } from "../../player/WatchChoiceSheet.tsx";
 import { GuideBones, GuideGrid } from "./GuideGrid.tsx";
@@ -265,7 +266,7 @@ export const TvGuide = () => {
   if (data.error !== null && !hasData(guide)) {
     return <TvStatus current="guide" title={m.error_unexpected()} onRetry={data.retry} />;
   }
-  if (cursor === undefined) return <TvStatus current="guide" title={m.guide_empty()} />;
+  if (cursor === undefined) return <TvNoGuide />;
 
   const focused = focusedCell(guide, cursor);
   const programme = focused?.programme;

@@ -26,6 +26,7 @@ export type { ConflictWords } from "./conflict-text.ts";
 export {
   conflictTitle,
   dayPill,
+  failureText,
   recordingFacts,
   rerunText,
   sentenceDay,

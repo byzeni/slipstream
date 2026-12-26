@@ -52,7 +52,7 @@ import {
   type PlayerSubject,
 } from "./player-model.ts";
 import { clampVolume, savePrefs, usePlayerPrefs } from "./player-prefs.ts";
-import { detailRows, qualityLabel } from "./player-text.ts";
+import { detailRows } from "./player-text.ts";
 import { readoutFor } from "./readout.ts";
 import { type StartAt, useHlsPlayback } from "./use-hls-playback.ts";
 import { usePinchFit } from "./use-pinch-fit.ts";
@@ -331,9 +331,7 @@ export function Player(props: PlayerProps) {
     fit: prefs.fit,
     fullscreen,
     quality: prefs.quality,
-    qualityLabel: qualityLabel(prefs.quality, rung),
     audio,
-    audioLabel: audio?.name || m.player_audio_default(),
     tracks: audioTracks,
     subtitles: subtitleTracks,
     subtitle: subtitleTrack,

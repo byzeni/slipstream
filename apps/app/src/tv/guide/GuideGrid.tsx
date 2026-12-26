@@ -21,7 +21,7 @@ import Svg, { Path } from "react-native-svg";
 import type { AppProgramme, ChannelInfo } from "../../data/guide-data.ts";
 import { useTheme, type Theme } from "../../theme/theme.ts";
 import { Bone, Skeleton } from "../../ui/Skeleton.tsx";
-import { cellRect, showsTimeLine, type GuideLayout } from "./layout.ts";
+import { cellRect, showsTimeLine, type GuideLayout, elapsedWidth } from "./layout.ts";
 
 interface CellProps {
   readonly cell: WindowCell<AppProgramme>;
@@ -157,7 +157,7 @@ const Cell = ({ cell, layout, origin, viewStart, now, theme }: CellProps) => {
             left: 0,
             bottom: 0,
             height: 0.22 * em,
-            width: `${((now - programme.start) / (programme.end - programme.start)) * 100}%`,
+            width: elapsedWidth(rect, layout, origin, now),
             backgroundColor: focused ? tokens.focusProgress : tokens.progress,
           }}
         />

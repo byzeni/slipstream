@@ -1,6 +1,6 @@
 import { type GuideProgramme, type WindowCell } from "./core/index.ts";
 import { describe, expect, it } from "vitest";
-import { cellRect, guideLayout, showsTimeLine } from "./layout.ts";
+import { cellRect, elapsedWidth, guideLayout, showsTimeLine } from "./layout.ts";
 import { HOUR, MINUTE } from "@slipstream/domain";
 
 // A 1080p TV at xhdpi is 960 x 540 dp; the guide is 80 em wide, so 12 dp per em.
@@ -71,5 +71,21 @@ describe("showsTimeLine", () => {
     expect(showsTimeLine(cell(0, 19 * MINUTE))).toBe(false);
     expect(showsTimeLine(cell(0, 20 * MINUTE))).toBe(true);
     expect(showsTimeLine(cell(0, 5 * MINUTE, { focused: true }))).toBe(true);
+  });
+});
+
+describe("elapsedWidth", () => {
+  it("ends at the now line, whatever the cell's padding or how much of it is out of view", () => {
+    const now = 90 * MINUTE;
+    for (const airing of [cell(0, 3 * HOUR, { clippedStart: true }), cell(HOUR, 2 * HOUR)]) {
+      const rect = cellRect(airing, layout, 0, HOUR);
+      expect(rect.left + elapsedWidth(rect, layout, 0, now)).toBeCloseTo(now * layout.pxPerMs);
+    }
+  });
+
+  it("stays inside the cell", () => {
+    const rect = cellRect(cell(0, HOUR), layout, 0, 0);
+    expect(elapsedWidth(rect, layout, 0, 2 * HOUR)).toBe(rect.width);
+    expect(elapsedWidth(rect, layout, 0, -HOUR)).toBe(0);
   });
 });

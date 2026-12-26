@@ -142,7 +142,7 @@ export function ReadRow({
   );
 }
 
-/** An option chip under the phone transport (Record, audio, quality, Details). */
+/** The Record chip under the phone transport. */
 export function PhoneChip({
   icon,
   children,
@@ -154,15 +154,14 @@ export function PhoneChip({
       type="button"
       {...props}
       className={cn(
-        // A long track name ("English (Audio description)") shrinks its own chip, not the row.
-        "inline-flex h-(--ctl-md) min-w-11 shrink items-center justify-center gap-1.5 rounded-full px-3 text-[13.5px] font-[550] whitespace-nowrap shadow-[inset_0_0_0_1px_var(--line-2)] max-[389px]:px-2.5",
+        "inline-flex h-(--ctl-md) min-w-11 flex-none items-center justify-center gap-1.5 rounded-full px-3 text-[13.5px] font-[550] whitespace-nowrap shadow-[inset_0_0_0_1px_var(--line-2)] max-[389px]:px-2.5",
         "text-fg-2 disabled:opacity-45",
         focusRing,
         className,
       )}
     >
       {icon === undefined ? null : <Icon icon={icon} size={16} className="flex-none" />}
-      <span className="min-w-0 truncate">{children}</span>
+      {children}
     </button>
   );
 }
@@ -368,9 +367,7 @@ export interface ControlsModel {
   readonly fit: FitMode;
   readonly fullscreen: boolean;
   readonly quality: QualityChoice;
-  readonly qualityLabel: string;
   readonly audio: MediaTrack | undefined;
-  readonly audioLabel: string;
   readonly tracks: readonly MediaTrack[];
   readonly subtitles: readonly MediaTrack[];
   readonly subtitle: number;
@@ -483,7 +480,8 @@ export function ControlRow({ model, record }: { model: ControlsModel; record?: R
 
 /**
  * Phone portrait: the five-button transport (From start, −10, play, +10, Mute; 48 px, play 60)
- * and the option chips (audio, Options, Info) on one row at every phone width.
+ * and one row under it: Record in words, then audio, Options and Info as the round icon buttons
+ * of the desktop row. What is chosen is in their menus: a track or quality name never fits here.
  */
 export function PhoneControls({
   model,
@@ -532,8 +530,9 @@ export function PhoneControls({
           <Icon icon={model.muted ? MuteIcon : VolumeIcon} />
         </IconButton>
       </div>
-      <div className="mt-3.5 flex gap-2 max-[389px]:gap-1.5">
+      <div className="mt-3.5 flex items-center gap-2 [&_.ibtn]:text-fg">
         {record}
+        <span className="flex-1" />
         <AudioMenu
           state={model.menus}
           tracks={model.tracks}
@@ -543,15 +542,23 @@ export function PhoneControls({
           subtitle={model.subtitle}
           onAudio={model.onAudio}
           onSubtitle={model.onSubtitle}
-          trigger={<PhoneChip icon={AudioSubtitlesIcon}>{model.audioLabel}</PhoneChip>}
+          trigger={
+            <IconButton label={m.player_audio()} tooltip={false}>
+              <Icon icon={AudioSubtitlesIcon} />
+            </IconButton>
+          }
         />
         <OptionsMenu
           model={model}
-          trigger={<PhoneChip icon={SettingsIcon}>{model.qualityLabel}</PhoneChip>}
+          trigger={
+            <IconButton label={m.action_options()} tooltip={false}>
+              <Icon icon={SettingsIcon} />
+            </IconButton>
+          }
         />
-        <PhoneChip icon={InfoIcon} onClick={onDetails}>
-          {m.player_tab_details()}
-        </PhoneChip>
+        <IconButton label={m.player_tab_details()} onClick={onDetails} tooltip={false}>
+          <Icon icon={InfoIcon} />
+        </IconButton>
       </div>
     </>
   );

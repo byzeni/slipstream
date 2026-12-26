@@ -219,12 +219,15 @@ const Detail = ({
             onPress={() => setMoving(true)}
           />
         ) : null}
-        <ActionRow
-          icon="lock"
-          title={entry.protected ? m.library_unprotect() : m.library_protect()}
-          trailing={entry.protected ? "check" : undefined}
-          onPress={protect}
-        />
+        {/* Nothing was captured: there is nothing to keep. */}
+        {entry.protected || problem?.failed !== true ? (
+          <ActionRow
+            icon="lock"
+            title={entry.protected ? m.library_unprotect() : m.library_protect()}
+            trailing={entry.protected ? "check" : undefined}
+            onPress={protect}
+          />
+        ) : null}
         {marking.rows.map((row) => (
           <ActionRow
             key={row.mark}

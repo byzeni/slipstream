@@ -482,6 +482,22 @@ describe("programme sheet: states", () => {
     expect(button("Watch live")).toBeDefined();
   });
 
+  it("never offers to skip a recording that is running, only to end it early", async () => {
+    const h = await openSheet("Live F1: Rennen - GP Las Vegas", { when: "live" });
+    await h.waitFor(() => expect(button("Skip Darts: Grand Slam - Finale")).toBeDefined());
+    expect(button("Skip Live F1: Rennen - GP Las Vegas")).toBeUndefined();
+    const end = [...document.querySelectorAll("button")].find((candidate) =>
+      candidate.textContent?.startsWith("End Live F1: Rennen - GP Las Vegas at "),
+    );
+    await h.click(end);
+    // Still recording, its extra time cut to where the other one starts.
+    await h.waitFor(() => {
+      const entry = h.server.data.recordings.find(({ id }) => id === "rennen-las-vegas");
+      expect(entry?.state).toBe("recording");
+      expect(entry?.padding.afterMinutes).toBe(2);
+    });
+  });
+
   it("skips a scheduled programme", async () => {
     const { waitFor, click, server } = await openSheet("Tatort");
     await waitFor(() => expect(button("Don't record")).toBeDefined());

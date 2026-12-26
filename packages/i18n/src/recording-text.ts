@@ -1,11 +1,13 @@
 import {
   calendarDayOffset,
   type ChainEntry,
+  dominantGapCause,
   epochMs,
   type Instant,
   localParts,
   type Padding,
   padRange,
+  type RecordingGapSummary,
   type RecordingState,
   type RerunView,
   scheduledRepeatStart,
@@ -157,3 +159,12 @@ export const rerunText = (
       return undefined;
   }
 };
+
+/**
+ * Why nothing usable was captured, on every client: every stream was busy, or the source sent
+ * no picture, with the retries made.
+ */
+export const failureText = (summary: Pick<RecordingGapSummary, "gaps">): string =>
+  dominantGapCause(summary) === "SourceLimitReached"
+    ? m.home_issue_failed_limit()
+    : m.home_issue_no_picture({ retries: summary.gaps.reduce((sum, gap) => sum + gap.retries, 0) });

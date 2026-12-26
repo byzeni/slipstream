@@ -1,11 +1,13 @@
 import type { RecordingEntry } from "@slipstream/api";
+import { dominantGapCause, epochMs, recordingGapSummary } from "@slipstream/domain";
 import {
-  epochMs,
-  type RangedProblemTag,
-  recordingGapSummary,
-  type RecordingGapSummary,
-} from "@slipstream/domain";
-import { conflictText, conflictTitle, m, rerunText, sentenceDay } from "@slipstream/i18n";
+  conflictText,
+  conflictTitle,
+  failureText,
+  m,
+  rerunText,
+  sentenceDay,
+} from "@slipstream/i18n";
 import type { Issue } from "./attention.ts";
 import type { IssueAction, IssueText } from "./shape.ts";
 
@@ -14,26 +16,6 @@ type IssueRecording = Pick<
   RecordingEntry,
   "id" | "title" | "state" | "problems" | "start" | "end" | "padding" | "rerun" | "protected"
 >;
-
-/**
- * Why most of a recording is missing: the cause that accounts for the most missing time, the
- * more telling one on a tie (every stream busy, then unreachable, then a plain gap).
- */
-const dominantCause = (summary: RecordingGapSummary): RangedProblemTag | undefined => {
-  const byCause = new Map<RangedProblemTag, number>();
-  for (const gap of summary.gaps) {
-    const length = epochMs(gap.range.end) - epochMs(gap.range.start);
-    byCause.set(gap.cause, (byCause.get(gap.cause) ?? 0) + length);
-  }
-  const order: readonly RangedProblemTag[] = ["SourceLimitReached", "SourceUnreachable", "Gap"];
-  return order.reduce<RangedProblemTag | undefined>(
-    (best, cause) =>
-      (byCause.get(cause) ?? 0) > (best === undefined ? 0 : (byCause.get(best) ?? 0))
-        ? cause
-        : best,
-    undefined,
-  );
-};
 
 /**
  * Where the search for the repeat of a damaged series recording stands, as the card's text
@@ -76,7 +58,7 @@ export const recordingIssueText = (
   },
 ): { readonly failed: boolean; readonly title: string; readonly text: string } => {
   const summary = recordingGapSummary(entry);
-  const cause = dominantCause(summary);
+  const cause = dominantGapCause(summary);
   const rerun = rerunIssueText(entry, when.now, when.timeZone, when.repeatAt);
   if (rerun !== undefined) {
     return {
@@ -88,14 +70,10 @@ export const recordingIssueText = (
     };
   }
   if (summary.failed) {
-    const retries = summary.gaps.reduce((sum, gap) => sum + gap.retries, 0);
     return {
       failed: true,
       title: m.library_failed_title({ title: entry.title }),
-      text:
-        cause === "SourceLimitReached"
-          ? m.home_issue_failed_limit()
-          : m.home_issue_no_picture({ retries }),
+      text: failureText(summary),
     };
   }
   const missing = m.home_issue_missing({

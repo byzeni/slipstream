@@ -1,3 +1,4 @@
+import { DateTime } from "effect";
 import { HOUR, MINUTE, UserId } from "@slipstream/domain";
 import { setLocale, setRegion, setTimeZone } from "@slipstream/i18n";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -66,6 +67,7 @@ describe("problemLine", () => {
     expect(problemLine(damaged, [damaged], T)).toEqual({
       failed: false,
       text: expect.stringMatching(/^2\smin missing · Looking for a repeat until Tue 24$/u),
+      detail: expect.stringMatching(/^2\smin missing · Looking for a repeat until Tue 24$/u),
     });
   });
 
@@ -78,7 +80,18 @@ describe("problemLine", () => {
       state: "failed",
       noData: true,
     });
-    expect(problemLine(failed, [failed], T)).toEqual({ failed: true, text: "Recording failed" });
+    const why = "The source sent no picture for the whole slot.";
+    expect(problemLine(failed, [failed], T)).toEqual({ failed: true, text: why, detail: why });
+    // With a search for its repeat: that it failed, then where the search stands.
+    const looking = {
+      ...failed,
+      rerun: { state: "looking" as const, until: DateTime.makeUnsafe(T + 2 * 24 * HOUR) },
+    };
+    expect(problemLine(looking, [looking], T)).toEqual({
+      failed: true,
+      text: "Recording failed · Looking for a repeat until Tue 24",
+      detail: "Looking for a repeat until Tue 24",
+    });
   });
 });
 

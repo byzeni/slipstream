@@ -2,6 +2,7 @@ import type { RecordingEntry } from "@slipstream/api";
 import { epochMs } from "@slipstream/domain";
 import { formatters, m } from "@slipstream/i18n";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import type { ArtworkSubject } from "../data/artwork.ts";
 import { tvGuideDays, useHome, useWarmGuide } from "../data/hooks.ts";
@@ -24,7 +25,8 @@ import { RecordingCard } from "./RecordingCard.tsx";
 import { CARD_LIFT_ROOM } from "./rail-metrics.ts";
 import { type Spotlight, useSpotlight, useSpotlit } from "./spotlight.ts";
 import { CardRowBones, TvSkeleton, TvStatus } from "./TvStatus.tsx";
-import { recordingHref } from "../routes.ts";
+import { newSourceHref, recordingHref } from "../routes.ts";
+import { PhoneHandoff } from "./PhoneHandoff.tsx";
 
 /** What the hero says about the item in focus: a card, or the home screen's own pick. */
 interface Words {
@@ -63,6 +65,8 @@ const HERO_TEXT_EM = 52;
 const START_KEY = "hero:start";
 const LIVE_KEY = "hero:live";
 const GUIDE_KEY = "hero:guide";
+const SOURCE_KEY = "hero:source";
+const OPTIONS_KEY = "hero:options";
 
 /** The focus key of an On now card: its channel's, apart from recording ids. */
 const nowKey = (item: OnNowItem) => `now:${item.channel.id}`;
@@ -156,7 +160,10 @@ const HomeHero = ({
   channelNames,
   now,
   target,
+  setup,
   onOpening,
+  onAddSource,
+  onOptions,
 }: {
   readonly spotlight: Spotlight;
   readonly hero: Hero | undefined;
@@ -167,12 +174,18 @@ const HomeHero = ({
   readonly now: number;
   /** What asks for focus now (useReturnFocus). */
   readonly target: string | undefined;
+  readonly setup: { readonly noSource: boolean; readonly mayAdd: boolean };
   readonly onOpening: (key: string) => void;
+  /** Adding a source, on the phone. */
+  readonly onAddSource: () => void;
+  /** The next recording's own sheet. */
+  readonly onOptions: (recordingId: Hero["recordingId"]) => void;
 }) => {
   const { colors, em, fonts } = useTheme();
   const router = useRouter();
   const focused = useFocusedCard(spotlight, hero, entries, onNow);
-  // Nothing recorded, running or coming: the hero says so and leads to the guide.
+  // Nothing recorded, running or coming: the hero says so and leads to the guide, or without a
+  // source (and so without a guide) to adding one.
   const words: Words =
     focused !== undefined
       ? focusedWords(focused, channelNames)
@@ -180,8 +193,8 @@ const HomeHero = ({
         ? {
             chip: undefined,
             eyebrow: "",
-            title: m.recordings_empty(),
-            meta: m.recordings_empty_hint_tv(),
+            title: setup.noSource ? m.home_title_onboarding() : m.recordings_empty(),
+            meta: setup.noSource ? "" : m.recordings_empty_hint_tv(),
           }
         : heroWords(hero, now);
   const running = hero?.kind === "recording";
@@ -244,17 +257,30 @@ const HomeHero = ({
         */}
       {hero === undefined ? (
         <View style={[styles.row, { marginTop: 0.4 * em, opacity: focused === undefined ? 1 : 0 }]}>
-          <FocusButton
-            label={m.action_open_guide()}
-            icon="guide"
-            size={1.2}
-            preferredFocus={target === GUIDE_KEY}
-            onFocus={() => spotlight.set(undefined)}
-            onPress={() => {
-              onOpening(GUIDE_KEY);
-              router.navigate("/guide");
-            }}
-          />
+          {!setup.noSource ? (
+            <FocusButton
+              label={m.action_open_guide()}
+              icon="guide"
+              size={1.2}
+              preferredFocus={target === GUIDE_KEY}
+              onFocus={() => spotlight.set(undefined)}
+              onPress={() => {
+                onOpening(GUIDE_KEY);
+                router.navigate("/guide");
+              }}
+            />
+          ) : setup.mayAdd ? (
+            <FocusButton
+              label={m.home_add_source()}
+              size={1.2}
+              preferredFocus={target === SOURCE_KEY}
+              onFocus={() => spotlight.set(undefined)}
+              onPress={() => {
+                onOpening(SOURCE_KEY);
+                onAddSource();
+              }}
+            />
+          ) : null}
         </View>
       ) : (
         <View
@@ -264,7 +290,18 @@ const HomeHero = ({
             <CaptureTimeline width={34 * em} marks={heroMarks} />
           ) : null}
           <View style={[styles.row, { gap: em }]}>
-            {hero.kind === "next" ? null : (
+            {hero.kind === "next" ? (
+              <FocusButton
+                label={m.home_recording_options()}
+                size={1.2}
+                preferredFocus={target === OPTIONS_KEY}
+                onFocus={() => spotlight.set(undefined)}
+                onPress={() => {
+                  onOpening(OPTIONS_KEY);
+                  onOptions(hero.recordingId);
+                }}
+              />
+            ) : (
               <FocusButton
                 label={m.player_watch_from_start()}
                 icon="start"
@@ -337,7 +374,8 @@ export const TvHome = () => {
   const { colors, em, fonts } = useTheme();
   const router = useRouter();
   const now = useNow(30_000);
-  const { model, recordings, loading, error, retry } = useHome(now);
+  const { model, recordings, setup, loading, error, retry } = useHome(now);
+  const [addingSource, setAddingSource] = useState(false);
   const todo = useTodoSheet(now);
   const spotlight = useSpotlight();
   // The guide's first days load while Home shows, so the guide opens with its programmes.
@@ -345,9 +383,13 @@ export const TvHome = () => {
   const hero = model.hero;
   const heroKeys =
     hero === undefined
-      ? [GUIDE_KEY]
+      ? !setup.noSource
+        ? [GUIDE_KEY]
+        : setup.mayAdd
+          ? [SOURCE_KEY]
+          : []
       : [
-          ...(hero.kind === "next" ? [] : [START_KEY]),
+          hero.kind === "next" ? OPTIONS_KEY : START_KEY,
           ...(hero.kind === "recording" ? [LIVE_KEY] : []),
         ];
   const cardKeys = model.continueWatching.map((item) => item.recordingId);
@@ -356,7 +398,7 @@ export const TvHome = () => {
   const { target, opening } = useReturnFocus({
     keys: [...heroKeys, ...cardKeys, ...nowKeys, ...todoKeys],
     first: loading ? undefined : (heroKeys[0] ?? cardKeys[0] ?? nowKeys[0] ?? todoKeys[0]),
-    covered: todo.sheet !== null,
+    covered: todo.sheet !== null || addingSource,
   });
 
   if (loading) return <HomeSkeleton />;
@@ -397,7 +439,10 @@ export const TvHome = () => {
             channelNames={channelNames}
             now={now}
             target={target}
+            setup={setup}
             onOpening={opening}
+            onAddSource={() => setAddingSource(true)}
+            onOptions={todo.open}
           />
           <ScrollView
             style={{ flex: 1, marginRight: -4 * em }}
@@ -508,6 +553,13 @@ export const TvHome = () => {
         </View>
       </RailContent>
       {todo.sheet}
+      {addingSource ? (
+        <PhoneHandoff
+          title={m.home_add_source()}
+          path={newSourceHref}
+          onClose={() => setAddingSource(false)}
+        />
+      ) : null}
     </View>
   );
 };
