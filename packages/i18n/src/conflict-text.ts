@@ -1,5 +1,19 @@
 import { m } from "./runtime.ts";
 
+/** The longest a title runs inside a sentence or a button, in characters. */
+const TITLE_MAX = 48;
+
+/**
+ * A title inside a longer text ("End … at 19:00"): cut at a word when it is very long, so what
+ * happens and when stays in view. The full title is on the recording itself.
+ */
+export const shortTitle = (title: string): string => {
+  if (title.length <= TITLE_MAX) return title;
+  const cut = title.slice(0, TITLE_MAX - 1);
+  const word = cut.lastIndexOf(" ");
+  return `${cut.slice(0, word > TITLE_MAX / 2 ? word : cut.length).replace(/[\s–:,-]+$/u, "")}…`;
+};
+
 /**
  * How much room a conflict's copy may claim (`ConflictRoom` in @slipstream/domain): every
  * stream the sources allow, fewer streams free then, or no number at all.
@@ -62,7 +76,7 @@ export const conflictText = (conflict: ConflictWords): string => {
     count: conflict.count,
     start: new Date(conflict.from),
     end: new Date(conflict.to),
-    titles: conflict.titles,
+    titles: conflict.titles.map(shortTitle),
   };
   const { room } = conflict;
   switch (room.kind) {

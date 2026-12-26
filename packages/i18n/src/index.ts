@@ -21,7 +21,7 @@ export {
 export type { Locale } from "./locales.ts";
 export { languageName } from "./language-text.ts";
 export { pathLabels } from "./path-labels.ts";
-export { conflictText, resolveIntro } from "./conflict-text.ts";
+export { conflictText, resolveIntro, shortTitle } from "./conflict-text.ts";
 export type { ConflictWords } from "./conflict-text.ts";
 export {
   conflictTitle,

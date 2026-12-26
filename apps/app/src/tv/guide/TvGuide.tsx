@@ -264,7 +264,7 @@ export const TvGuide = () => {
     );
   }
   if (data.error !== null && !hasData(guide)) {
-    return <TvStatus current="guide" title={m.error_unexpected()} onRetry={data.retry} />;
+    return <TvStatus current="guide" title={m.guide_error_title()} onRetry={data.retry} />;
   }
   if (cursor === undefined) return <TvNoGuide />;
 

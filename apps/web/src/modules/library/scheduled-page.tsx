@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useQueries } from "~/api/hooks.ts";
 import { useDeleteRecording, useUpdateRecording } from "~/api/mutations.ts";
 import { formatClock } from "~/i18n/formats.ts";
-import { dayPill, m, resolveIntro } from "@slipstream/i18n";
+import { dayPill, m, resolveIntro, shortTitle } from "@slipstream/i18n";
 import { Artwork } from "~/ui/artwork/artwork.tsx";
 import { Badge } from "~/ui/controls.tsx";
 import { Icon } from "~/ui/icon.tsx";
@@ -86,8 +86,11 @@ function ResolveBox({ resolution }: { resolution: Resolution<Entry> }) {
             <span className="min-w-0 flex-[1_1_240px] text-sm">
               <b className="font-semibold">
                 {option.kind === "skip"
-                  ? m.library_resolve_skip({ title: option.entry.title })
-                  : m.conflict_end_other({ title: option.entry.title, at: new Date(option.endAt) })}
+                  ? m.library_resolve_skip({ title: shortTitle(option.entry.title) })
+                  : m.conflict_end_other({
+                      title: shortTitle(option.entry.title),
+                      at: new Date(option.endAt),
+                    })}
               </b>{" "}
               <span className="text-fg-3">
                 {"· "}

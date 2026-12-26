@@ -232,7 +232,7 @@ export const PhoneGuide = () => {
   if (guide.error !== null) {
     return (
       <StatusScreen
-        title={m.error_unexpected()}
+        title={m.guide_error_title()}
         actions={<FocusButton label={m.action_try_again()} onPress={guide.retry} />}
       />
     );

@@ -299,7 +299,8 @@ function OptionsMenu({ model, trigger }: { model: ControlsModel; trigger: ReactE
 
 /**
  * The transport in the middle of the picture (desktop and short landscape): −10 s, play or
- * pause, +10 s, on frosted glass like the rest of the chrome. It fades with the chrome.
+ * pause, +10 s, on dark frosted glass, so the white icons read over a bright picture. It fades
+ * with the chrome.
  */
 export function CenterTransport({
   model,
@@ -312,9 +313,9 @@ export function CenterTransport({
 }) {
   const side = cn(
     "grid place-items-center rounded-full text-fg transition-[transform,background-color] duration-(--t-fast)",
-    "bg-[color-mix(in_oklab,var(--art-ink)_12%,transparent)] backdrop-blur-xl backdrop-saturate-150",
+    "bg-[color-mix(in_oklab,var(--art-base)_55%,transparent)] backdrop-blur-xl backdrop-saturate-150",
     "shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--art-ink)_12%,transparent)]",
-    "fine:hover:scale-105 fine:hover:bg-[color-mix(in_oklab,var(--art-ink)_20%,transparent)] active:scale-95",
+    "fine:hover:scale-105 fine:hover:bg-[color-mix(in_oklab,var(--art-base)_70%,transparent)] active:scale-95",
     focusRing,
   );
   return (

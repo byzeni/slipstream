@@ -112,7 +112,9 @@
 }
 [data-hero-title] {
   overflow: hidden;
-  padding-bottom: 0.06em;
+  /* Room for the tails of g and y inside the clip, taken back below so nothing moves. */
+  padding-bottom: 0.2em;
+  margin-bottom: -0.14em;
   font-family: var(--f-display);
   font-size: clamp(32px, 5vw, 64px);
   font-weight: 750;
@@ -131,6 +133,8 @@
 [data-hero-tt] {
   display: block;
   min-width: 0;
+  padding-bottom: 0.18em;
+  margin-bottom: -0.18em;
   overflow: hidden;
   line-height: 1.04;
   white-space: nowrap;

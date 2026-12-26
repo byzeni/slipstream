@@ -404,7 +404,7 @@ export const TvHome = () => {
   if (loading) return <HomeSkeleton />;
   // A failed refresh keeps what was loaded; only nothing at all is an error.
   if (error !== null && recordings.length === 0) {
-    return <TvStatus current="home" title={m.error_unexpected()} onRetry={retry} />;
+    return <TvStatus current="home" title={m.home_error_title()} onRetry={retry} />;
   }
 
   const f = formatters();
