@@ -7,8 +7,9 @@
  * HMAC of the session secret (double submit, bound to the session). Apps and automation send a
  * bearer device token instead and need no CSRF token.
  */
-import { Context, Effect, Layer, Option, Redacted } from "effect";
+import { Context, Effect, Layer, Option, Redacted, Result } from "effect";
 import { HttpEffect, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { IpNetwork, NetAddress } from "effect/net";
 import {
   Authentication,
   csrfCookie,
@@ -102,10 +103,43 @@ export const requestCredential = HttpServerRequest.HttpServerRequest.use((reques
   return Effect.succeed(/^bearer /i.test(authorization) ? authorization.slice(7).trim() : "");
 });
 
+const forwardingHeaders = [
+  "forwarded",
+  "via",
+  "x-forwarded-for",
+  "x-forwarded-host",
+  "x-forwarded-proto",
+  "x-real-ip",
+];
+
+/**
+ * Whether a device at home opened the server itself by its IP address: the connection comes from
+ * a home address that is no trusted proxy, and nothing says it was forwarded.
+ */
+const isDirectAtHome = (
+  request: HttpServerRequest.HttpServerRequest,
+  trustedProxies: ReadonlyArray<IpNetwork.IpNetwork>,
+): boolean => {
+  const peer = Option.getOrElse(request.peerAddress, () => "");
+  const parsed = NetAddress.ipFromString(peer);
+  if (Result.isFailure(parsed) || !isHomeAddress(peer)) return false;
+  const address = NetAddress.toCanonical(parsed.success);
+  if (trustedProxies.some((network) => IpNetwork.contains(network, address))) return false;
+  if (forwardingHeaders.some((name) => request.headers[name] !== undefined)) return false;
+  const host = (request.headers["host"] ?? "").replace(/:\d+$/u, "").replace(/^\[(.*)\]$/u, "$1");
+  return isHomeAddress(host);
+};
+
+/**
+ * Whether the cookies are for https only: always with an https public address, except for a
+ * browser at home that opened the server by its IP address over plain http. It would drop such a
+ * cookie and never stay signed in.
+ */
 const secureCookies = Effect.gen(function* () {
-  const config = yield* ServerConfig;
+  const { publicUrl, trustedProxies } = yield* ServerConfig;
   const request = yield* HttpServerRequest.HttpServerRequest;
-  return config.publicUrl?.startsWith("https://") === true || request.protocol === "https";
+  if (request.protocol === "https") return true;
+  return publicUrl?.startsWith("https://") === true && !isDirectAtHome(request, trustedProxies);
 });
 
 /** Sets the session and CSRF cookies on the response of the current request. */

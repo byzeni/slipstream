@@ -767,6 +767,7 @@ describe("an instance of its own", () => {
 
   beforeAll(async () => {
     own = await startTestServer({
+      publicUrl: "https://tv.example.com",
       trustedProxies: parseProxies("127.0.0.1"),
       recorder: { segmentSeconds: 2, endGraceMs: 3000, dvrWindowMs },
     });
@@ -790,6 +791,18 @@ describe("an instance of its own", () => {
 
   afterAll(async () => {
     await own?.close();
+  });
+
+  it("keeps cookies for https only for a trusted proxy that forwards nothing", async () => {
+    const response = await fetch(`${own.url}/api/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "admin", password }),
+    });
+    expect(response.headers.getSetCookie().map((line) => /Secure/i.test(line))).toEqual([
+      true,
+      true,
+    ]);
   });
 
   it("lets at most the account's limit of concurrent wrong PINs reach the check", async () => {

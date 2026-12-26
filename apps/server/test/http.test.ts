@@ -61,11 +61,12 @@ describe("first-run setup", () => {
     });
     expect(weak.status).toBe(400);
 
-    const setup = await browser.request("POST", "/api/auth/setup", {
-      username: " Admin ",
-      displayName: "Household Admin",
-      password,
-    });
+    const setup = await browser.request(
+      "POST",
+      "/api/auth/setup",
+      { username: " Admin ", displayName: "Household Admin", password },
+      { "x-forwarded-proto": "https" },
+    );
     expect(setup.status).toBe(200);
     expect(setup.json).toMatchObject({ user: { username: "admin", role: "admin" } });
     expect(setup.json).not.toHaveProperty("token");
@@ -89,6 +90,19 @@ describe("first-run setup", () => {
 });
 
 describe("cookie sessions", () => {
+  it("lets a browser stay signed in at the server's own http address", async () => {
+    const browser = new Browser(server.url);
+    const secure = async (headers: Record<string, string>) =>
+      (
+        await browser.request("POST", "/api/auth/login", { username: "admin", password }, headers)
+      ).headers
+        .getSetCookie()
+        .map((line) => /Secure/i.test(line));
+    expect(await secure({})).toEqual([false, false]);
+    expect(await secure({ "x-forwarded-for": "203.0.113.7" })).toEqual([true, true]);
+    expect(await secure({ "x-real-ip": "192.168.1.5" })).toEqual([true, true]);
+  });
+
   it("authenticates by cookie and demands the CSRF token on changes", async () => {
     const browser = new Browser(server.url);
     const login = await browser.request("POST", "/api/auth/login", { username: "ADMIN", password });
