@@ -99,6 +99,8 @@ test.describe("Record while watching live", () => {
     expect(await playlistStart(page, entry.id)).toBeLessThan(pressedAt - 10_000);
 
     await page.goto("/recordings");
+    // A film is behind "Films" in the default view.
+    await page.getByRole("button", { name: "By date", exact: true }).click();
     await expect(page.locator("main").getByText(programme.title).first()).toBeVisible();
 
     // Leave the channel free for the other journeys.
