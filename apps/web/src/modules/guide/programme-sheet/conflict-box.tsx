@@ -1,5 +1,5 @@
 import type { RecordingEntry, ScheduleConflict } from "@slipstream/api";
-import { epochMs, type RepeatAiring } from "@slipstream/domain";
+import { epochMs, type RepeatAiring, type ResolveOption, resolveOptions } from "@slipstream/domain";
 import { m } from "@slipstream/i18n";
 import { Icon } from "~/ui/icon.tsx";
 import { WarningIcon } from "~/ui/icons.ts";
@@ -7,8 +7,9 @@ import { Button } from "~/ui/primitives/button.tsx";
 
 /**
  * The conflict box (SPEC §8.3): when the overlap is, what it overlaps with, and every way out:
- * skip one of them, record the repeat instead (the later airing the server picked, when it
- * found one), or see everything scheduled.
+ * the ways the Scheduled list offers too (`resolveOptions`: skip one that is still to come, end
+ * one early; a running recording is never skipped, that would delete it), record the repeat
+ * instead (the later airing the server picked, when it found one), or see everything scheduled.
  */
 export function ConflictBox({
   conflict,
@@ -16,8 +17,8 @@ export function ConflictBox({
   entries,
   repeat,
   dayAt,
-  repeatBusy,
-  onSkip,
+  busy,
+  onResolve,
   onRepeat,
   onAll,
 }: {
@@ -28,8 +29,9 @@ export function ConflictBox({
   repeat: RepeatAiring | undefined;
   /** A moment's household day inside a sentence: "today", "Wed 25". */
   dayAt: (at: number) => string;
-  repeatBusy: boolean;
-  onSkip: (id: RecordingEntry["id"], title: string) => void;
+  /** A way out is on its way to the server: none can be pressed twice. */
+  busy: boolean;
+  onResolve: (option: ResolveOption<RecordingEntry>) => void;
   onRepeat: (repeat: RepeatAiring) => void;
   onAll: () => void;
 }) {
@@ -50,18 +52,25 @@ export function ConflictBox({
       </div>
       <div>{m.guide_conflict_text({ titles: others.map((candidate) => candidate.title) })}</div>
       <div className="flex flex-wrap gap-2">
-        {involved.map((candidate) => (
+        {resolveOptions(conflict, entries).map((option) => (
           <Button
-            key={candidate.id}
+            key={option.entry.id}
             size="sm"
             variant="secondary"
-            onClick={() => onSkip(candidate.id, candidate.title)}
+            // A long title wraps in its button: on one line it would widen a phone's sheet.
+            className="h-auto min-h-(--ctl-sm) max-w-full text-left whitespace-normal"
+            disabled={busy}
+            onClick={() => onResolve(option)}
           >
-            {m.library_resolve_skip({ title: candidate.title })}
+            <span className="py-1.5">
+              {option.kind === "skip"
+                ? m.library_resolve_skip({ title: option.entry.title })
+                : m.conflict_end_other({ title: option.entry.title, at: new Date(option.endAt) })}
+            </span>
           </Button>
         ))}
         {repeat === undefined || repeatAt === undefined ? null : (
-          <Button size="sm" variant="secondary" busy={repeatBusy} onClick={() => onRepeat(repeat)}>
+          <Button size="sm" variant="secondary" busy={busy} onClick={() => onRepeat(repeat)}>
             {m.guide_record_repeat_instead({ day: dayAt(repeatAt), time: new Date(repeatAt) })}
           </Button>
         )}
