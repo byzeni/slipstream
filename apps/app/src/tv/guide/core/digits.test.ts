@@ -34,6 +34,11 @@ describe("typeDigit", () => {
     expect(typeAll([7], numbers)).toEqual({ entry: undefined, commits: [7] });
   });
 
+  it("takes every digit of a number no channel has", () => {
+    expect(typeAll([2, 5], numbers)).toEqual({ entry: { digits: "25", lastAt: 100 }, commits: [] });
+    expect(typeAll([5, 2, 3, 4], numbers)).toEqual({ entry: undefined, commits: [5234] });
+  });
+
   it("commits at the maximum length without a channel list", () => {
     expect(typeAll([1, 2, 3, 4, 5])).toEqual({
       entry: { digits: "5", lastAt: 400 },
@@ -56,9 +61,9 @@ describe("typeDigit", () => {
 describe("expireDigits", () => {
   it("commits once the pause has run out", () => {
     const entry = { digits: "20", lastAt: 1000 };
-    expect(digitDeadline(entry)).toBe(2500);
-    expect(expireDigits(entry, 2499)).toEqual({ entry, commit: undefined });
-    expect(expireDigits(entry, 2500)).toEqual({ entry: undefined, commit: 20 });
+    expect(digitDeadline(entry)).toBe(3000);
+    expect(expireDigits(entry, 2999)).toEqual({ entry, commit: undefined });
+    expect(expireDigits(entry, 3000)).toEqual({ entry: undefined, commit: 20 });
     expect(expireDigits(undefined, 9999)).toEqual({ entry: undefined, commit: undefined });
   });
 });

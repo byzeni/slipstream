@@ -181,10 +181,13 @@ export const TvGuide = () => {
   );
   const onDigit = useCallback(
     (digit: number) => {
-      const result = typeDigit(digitsRef.current, digit, Date.now(), undefined, numbers);
+      const at = Date.now();
+      const result = typeDigit(digitsRef.current, digit, at, undefined, numbers);
       digitsRef.current = result.entry;
-      setDigits(result.entry);
-      if (result.commit !== undefined) jumpTo(result.commit);
+      // A number that is complete stays on screen for a moment, its last digit included.
+      const { commit } = result;
+      setDigits(commit === undefined ? result.entry : { digits: String(commit), lastAt: at });
+      if (commit !== undefined) jumpTo(commit);
     },
     [numbers, jumpTo],
   );
@@ -193,7 +196,8 @@ export const TvGuide = () => {
     if (digits === undefined) return;
     const timer = setTimeout(
       () => {
-        const result = expireDigits(digits, Date.now());
+        // Nothing open: the number was complete and has jumped already.
+        const result = expireDigits(digitsRef.current, Date.now());
         digitsRef.current = result.entry;
         setDigits(result.entry);
         if (result.commit !== undefined) jumpTo(result.commit);
