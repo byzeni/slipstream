@@ -1,7 +1,7 @@
 /**
  * Reading recordings with their owners and labels, and the collections that group them.
  */
-import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, type SQL, sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { DateTime, Effect } from "effect";
 import type { ServerEvent } from "@slipstream/api";
@@ -98,30 +98,36 @@ export const retainedEndSql =
   );
 
 /**
- * Bytes in the segment store inside the retained range of each recording matching `where`, by
- * recording id, in one grouped query; recordings without any segment are absent.
+ * How many bytes each recording matching `where` holds, by recording id: its file's size once it
+ * is written, before that its segments inside the retained range. Adding up the segments of a
+ * whole library took most of the time of listing it. Recordings without either are absent.
  */
 export const recordingSizes = (db: Database | Transaction, where: SQL | undefined) =>
-  db
-    .select({
-      id: recordings.id,
-      bytes: sql`coalesce(sum(${segments.bytes}), 0)`.mapWith(Number),
-    })
-    .from(recordings)
-    .innerJoin(captures, eq(captures.channelId, recordings.channelId))
-    .innerJoin(
-      segments,
-      and(
-        eq(segments.captureId, captures.id),
-        overlapping(recordings.channelId, retainedStartSql, retainedEndSql),
-      ),
-    )
-    .where(where)
-    .groupBy(recordings.id)
-    .pipe(
-      Effect.map((rows) => new Map(rows.map((row) => [row.id, row.bytes]))),
-      Effect.orDie,
-    );
+  Effect.gen(function* () {
+    const filed = yield* db
+      .select({ id: recordingFiles.recordingId, bytes: recordingFiles.bytes })
+      .from(recordingFiles)
+      .innerJoin(recordings, eq(recordings.id, recordingFiles.recordingId))
+      .where(where);
+    const captured = yield* db
+      .select({
+        id: recordings.id,
+        bytes: sql`coalesce(sum(${segments.bytes}), 0)`.mapWith(Number),
+      })
+      .from(recordings)
+      .leftJoin(recordingFiles, eq(recordingFiles.recordingId, recordings.id))
+      .innerJoin(captures, eq(captures.channelId, recordings.channelId))
+      .innerJoin(
+        segments,
+        and(
+          eq(segments.captureId, captures.id),
+          overlapping(recordings.channelId, retainedStartSql, retainedEndSql),
+        ),
+      )
+      .where(and(where, isNull(recordingFiles.recordingId)))
+      .groupBy(recordings.id);
+    return new Map([...filed, ...captured].map((row) => [row.id, row.bytes]));
+  }).pipe(Effect.orDie);
 
 type OwnerRow = typeof recordingOwners.$inferSelect;
 
