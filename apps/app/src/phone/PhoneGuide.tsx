@@ -6,7 +6,8 @@ import * as Haptics from "expo-haptics";
 import { useCallback, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useApiQueries } from "../data/hooks.ts";
+import { useApiQueries, useSetup } from "../data/hooks.ts";
+import { newSourceHref } from "../routes.ts";
 import { PickerSheet } from "../ui/PickerSheet.tsx";
 import { channelPlayTarget, playerParams } from "../player/playback.ts";
 import { useTheme } from "../theme/theme.ts";
@@ -134,6 +135,7 @@ export const PhoneGuide = () => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const now = useNow(30_000);
+  const setup = useSetup();
   const [shownDay, setShownDay] = useState<string | undefined>(undefined);
   const guide = usePhoneGuide(now, shownDay);
   const grid = useRef<PhoneGuideGridHandle>(null);
@@ -236,7 +238,20 @@ export const PhoneGuide = () => {
     );
   }
   if (!guide.loading && guide.channels.length === 0) {
-    return <StatusScreen title={m.guide_empty()} />;
+    return (
+      <StatusScreen
+        title={m.guide_empty()}
+        actions={
+          setup.noSource && setup.mayAdd ? (
+            <FocusButton
+              label={m.home_add_source()}
+              variant="primary"
+              onPress={() => router.push(newSourceHref)}
+            />
+          ) : undefined
+        }
+      />
+    );
   }
 
   return (

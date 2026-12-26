@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type PlaybackRung, rungPlaying } from "@slipstream/domain";
-import { detailRows, qualityLabel } from "./player-text.ts";
+import { type PlaybackRung } from "@slipstream/domain";
+import { detailRows } from "./player-text.ts";
 
 const original: PlaybackRung = {
   plan: {
@@ -38,17 +38,6 @@ const medium: PlaybackRung = {
   width: 1280,
   height: 720,
 };
-
-describe("the quality pill", () => {
-  it("names the rung the player adapted to while the quality is automatic", () => {
-    const rungs = [original, medium];
-    expect(qualityLabel("auto", rungPlaying(rungs, 7_700_000))).toBe("Default · 720p");
-    expect(qualityLabel("auto", rungPlaying(rungs, 17_000_000))).toBe("Default · 1080p");
-    // A pinned quality is what it says; before the player reports, the choice alone.
-    expect(qualityLabel("4000", medium)).toBe(qualityLabel("4000", undefined));
-    expect(qualityLabel("auto", undefined)).toBe("Default");
-  });
-});
 
 describe("the Info rows", () => {
   it("say how the rung playing is delivered, and nothing for the original", () => {

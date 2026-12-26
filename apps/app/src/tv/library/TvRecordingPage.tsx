@@ -115,20 +115,22 @@ const Detail = ({
   });
   const rows = playRows(entry, now);
   const marking = useMarkWatched([entry], false);
+  const problem = problemLine(entry, all, now);
+  // Nothing was captured: there is nothing to keep (one protected before can still be let go).
+  const protectable = entry.protected || problem?.failed !== true;
   // Focus starts on the first way to watch; back from the player, the show or the question it
   // returns to the button pressed (Delete… after Cancel).
   const { target, opening, focus } = useReturnFocus({
     keys: [
       ...rows.map((row) => row.key),
-      PROTECT_KEY,
+      ...(protectable ? [PROTECT_KEY] : []),
       ...marking.rows.map((_, index) => markKey(index)),
       DELETE_KEY,
       ...(place === undefined ? [] : [PLACE_KEY]),
     ],
-    first: rows[0]?.key ?? PROTECT_KEY,
+    first: rows[0]?.key ?? (protectable ? PROTECT_KEY : DELETE_KEY),
     covered: confirming,
   });
-  const problem = problemLine(entry, all, now);
   const running = entry.state === "recording";
   const { marks, watched } = captureMarks(entry, now);
 
@@ -293,14 +295,16 @@ const Detail = ({
               }}
             />
           ))}
-          <FocusButton
-            label={entry.protected ? m.library_unprotect() : m.library_protect()}
-            icon={entry.protected ? "check" : "lock"}
-            size={1.2}
-            variant="ghost"
-            preferredFocus={target === PROTECT_KEY}
-            onPress={protect}
-          />
+          {protectable ? (
+            <FocusButton
+              label={entry.protected ? m.library_unprotect() : m.library_protect()}
+              icon={entry.protected ? "check" : "lock"}
+              size={1.2}
+              variant="ghost"
+              preferredFocus={target === PROTECT_KEY}
+              onPress={protect}
+            />
+          ) : null}
           {marking.rows.map((row, index) => (
             <FocusButton
               key={markKey(index)}

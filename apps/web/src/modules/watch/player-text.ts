@@ -10,7 +10,6 @@ import type { PlayerMenuOption } from "./player-menu.tsx";
 import {
   audioLanguagePreferences,
   deliveryOf,
-  type PlaybackRung,
   qualityCapHeight,
   type QualityChoice,
   type TranscodePlan,
@@ -51,22 +50,13 @@ export const audioLanguageOptions = (): PlayerMenuOption[] =>
     ...(preference === "app" ? { detail: m.audio_language_app_detail() } : {}),
   }));
 
-/** The short name of a quality choice, for the pill and the chip: "Default" for the household's. */
+/** The short name of a quality choice, "Default" for the household's. */
 export const qualityShort = (choice: QualityChoice): string =>
   choice === "auto"
     ? m.player_quality_default_short()
     : choice === "original"
       ? m.quality_original()
       : m.player_quality_cap({ kbps: Number(choice) });
-
-/**
- * The quality pill and chip: the choice, and while it is the automatic one the picture the
- * player adapted to ("Default · 720p").
- */
-export const qualityLabel = (choice: QualityChoice, rung: PlaybackRung | undefined): string =>
-  choice === "auto" && rung?.height !== undefined
-    ? m.player_quality_playing({ quality: qualityShort(choice), height: rung.height })
-    : qualityShort(choice);
 
 /**
  * A quality menu row with its second line: "Household default" says it follows the household's

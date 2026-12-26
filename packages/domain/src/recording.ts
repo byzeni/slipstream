@@ -1,7 +1,15 @@
 import { Schema } from "effect";
 import { CollectionId, ProgrammeId, RecordingId, RuleId, UserId } from "./ids.ts";
 import { ProgrammeInfo } from "./programme.ts";
-import { Instant, overlaps, Padding, padRange, summariseGaps, TimeRange } from "./time.ts";
+import {
+  durationMillis,
+  Instant,
+  overlaps,
+  Padding,
+  padRange,
+  summariseGaps,
+  TimeRange,
+} from "./time.ts";
 
 const NonNegativeInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
@@ -228,4 +236,26 @@ export const recordingGapSummary = (
     gaps,
     missingMs: summary.missingMs,
   };
+};
+
+/**
+ * Why most of a recording is missing: the cause that accounts for the most missing time, the
+ * more telling one on a tie (every stream busy, then unreachable, then a plain gap). Nothing
+ * when no stretch was reported.
+ */
+export const dominantGapCause = (
+  summary: Pick<RecordingGapSummary, "gaps">,
+): RangedProblemTag | undefined => {
+  const byCause = new Map<RangedProblemTag, number>();
+  for (const gap of summary.gaps) {
+    byCause.set(gap.cause, (byCause.get(gap.cause) ?? 0) + durationMillis(gap.range));
+  }
+  const order: readonly RangedProblemTag[] = ["SourceLimitReached", "SourceUnreachable", "Gap"];
+  return order.reduce<RangedProblemTag | undefined>(
+    (best, cause) =>
+      (byCause.get(cause) ?? 0) > (best === undefined ? 0 : (byCause.get(best) ?? 0))
+        ? cause
+        : best,
+    undefined,
+  );
 };

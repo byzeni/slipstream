@@ -1,7 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { useMemo } from "react";
-import { epochMs, problemChains, type ReplacedChain, replacedChains } from "@slipstream/domain";
+import { epochMs, type ReplacedChain } from "@slipstream/domain";
 import { m, rerunText, sentenceDay } from "@slipstream/i18n";
+import type { Issue } from "~/modules/home/attention.ts";
+import { IssueActionButton } from "~/modules/home/attention-section.tsx";
+import { issueGlyphs } from "~/modules/home/issue-glyphs.ts";
+import { issueView } from "~/modules/home/issue-text.ts";
+import { useIssues } from "~/modules/home/use-issues.ts";
 import { dismissIssue, restoreIssue, useDismissedIssues } from "~/modules/home/dismissed.ts";
 import { Icon } from "~/ui/icon.tsx";
 import { CheckIcon, PlayIcon, SuccessIcon } from "~/ui/icons.ts";
@@ -103,36 +107,61 @@ function RecordingProblemCard({
   );
 }
 
+/** A conflict or a source in trouble, in Home's words with Home's fix. */
+function HouseholdIssueCard({
+  issue,
+  now,
+  timeZone,
+}: {
+  issue: Issue;
+  now: number;
+  timeZone: string;
+}) {
+  const view = issueView(issue, now, timeZone);
+  return (
+    <ProblemCard
+      tone={issue.tone === "err" ? "err" : "warn"}
+      icon={issueGlyphs[view.glyph]}
+      title={view.title}
+      text={view.text}
+      actions={view.actions.map((action, at) => (
+        <IssueActionButton key={action.label} action={action} first={at === 0} />
+      ))}
+    />
+  );
+}
+
 /**
- * Recordings › Problems (SPEC §8.4): failed and incomplete recordings as issue cards, one per
- * chain (a damaged recording and its repeats), newest first, with the fix next to the problem
- * and where the search for the repeat stands. A chain whose repeat replaced the damaged
- * recording shows a short-lived ok card instead (recording model §3.7). The count matches the
- * tab and Needs attention.
+ * Recordings › Problems (SPEC §8.4, §7.9): the same issue list as Needs attention and the
+ * badge, most severe first, with the fix next to each: sources in trouble and conflicts for an
+ * admin, and failed and incomplete recordings, one per chain (a damaged recording and its
+ * repeats) with where the search for the repeat stands. A chain whose repeat replaced the
+ * damaged recording shows a short-lived ok card instead (recording model §3.7).
  */
 export function ProblemsPage() {
   const data = useLibraryData();
   const now = useNow(60_000);
   const dismissed = useDismissedIssues();
-  const { recordings } = data;
-  const problems = useMemo(() => problemChains(recordings), [recordings]);
-  const replaced = useMemo(
-    () => replacedChains(recordings, now).filter((chain) => !dismissed.has(chain.key)),
-    [recordings, now, dismissed],
+  const { issues, loading: issuesLoading, known } = useIssues();
+  const { timeZone } = data;
+  const loading = data.loading || issuesLoading;
+  const shown = issues.filter((issue) => issue.tone !== "ok");
+  const replaced = issues.flatMap((issue) =>
+    issue.kind === "replaced" && !dismissed.has(issue.chain.key) ? [issue.chain] : [],
   );
-  // While loading, the list this browser kept already says whether there are problems, so a
+  // While loading, the lists this browser kept already say whether there are problems, so a
   // reload with none draws the empty state under the skeleton, not placeholder cards.
-  const known = !data.loading || data.recordings.length > 0;
+  const drawable = known && timeZone !== undefined;
   return (
     <Wrap>
       <RecordingsHeader data={data} />
-      <LoadingScope loading={data.loading}>
+      <LoadingScope loading={loading}>
         {data.error ? (
           <ErrorState
             title={m.library_error_title()}
             actions={<Button onClick={data.refetch}>{m.action_try_again()}</Button>}
           />
-        ) : known && problems.length === 0 && replaced.length === 0 ? (
+        ) : drawable && shown.length === 0 && replaced.length === 0 ? (
           <div className="empty">
             <span
               className="mx-auto grid size-18 place-items-center rounded-full bg-ok-soft text-ok-fg"
@@ -146,7 +175,7 @@ export function ProblemsPage() {
           </div>
         ) : (
           <div className="mt-2 grid gap-2.5">
-            {!known ? (
+            {!drawable ? (
               placeholderList(undefined, 3, (index) => index).map((index) => (
                 <ProblemCard key={index} tone="warn" title={"0".repeat(28)} text={"0".repeat(72)} />
               ))
@@ -155,9 +184,23 @@ export function ProblemsPage() {
                 {replaced.map((chain) => (
                   <ReplacedCard key={chain.key} chain={chain} data={data} now={now} />
                 ))}
-                {problems.map((entry) => (
-                  <RecordingProblemCard key={entry.id} entry={entry} data={data} now={now} />
-                ))}
+                {shown.map((issue) =>
+                  issue.kind === "recording" ? (
+                    <RecordingProblemCard
+                      key={issue.id}
+                      entry={issue.entry}
+                      data={data}
+                      now={now}
+                    />
+                  ) : (
+                    <HouseholdIssueCard
+                      key={issue.id}
+                      issue={issue}
+                      now={now}
+                      timeZone={timeZone}
+                    />
+                  ),
+                )}
               </>
             )}
           </div>

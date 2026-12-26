@@ -22,6 +22,7 @@ import { validateOverlaySearch } from "~/ui/overlay/overlay-state.ts";
 import { CollectionEditor } from "./collection-editor.tsx";
 import { GroupPage } from "./group-page.tsx";
 import { LibraryPage } from "./library-page.tsx";
+import { ProblemsPage } from "./problems-page.tsx";
 import { RecordingPage } from "./recording-page.tsx";
 import { ScheduledPage } from "./scheduled-page.tsx";
 
@@ -612,5 +613,29 @@ describe("collection editor", () => {
     expect(view.text()).toContain("Programme");
     expect(view.text()).not.toContain("{event}");
     await view.waitFor(() => expect(view.text()).toMatch(/\d+ placed/u));
+  });
+});
+
+/** The number on the Problems tab. */
+const tabCount = (view: { host: HTMLElement }) =>
+  view.host.querySelector('a[href="/recordings/problems"] .tab-count')?.textContent;
+
+describe("Problems", () => {
+  it("lists what Needs attention lists: sources, failures and conflicts, and counts them", async () => {
+    const view = await render(<ProblemsPage />);
+    await waitFor(() => expect(view.host.textContent).toContain("Tagesschau failed"));
+    await waitFor(() => expect(tabCount(view)).toBe("4"));
+    expect(view.host.textContent).toContain("Source “Backup IPTV” is unreachable");
+    expect(view.host.textContent).toContain("Conflict");
+  });
+
+  it("never says all is well while a source is unreachable", async () => {
+    const view = await render(<ProblemsPage />, "/", undefined, (server) => {
+      server.data.recordings = [];
+      server.data.conflicts = [];
+    });
+    await waitFor(() => expect(view.host.textContent).toContain("“Backup IPTV” is unreachable"));
+    expect(view.host.textContent).not.toContain("Nothing needs attention");
+    expect(tabCount(view)).toBe("1");
   });
 });

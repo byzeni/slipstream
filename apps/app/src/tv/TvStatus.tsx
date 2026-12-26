@@ -10,22 +10,26 @@ import { CARD_EM, CARD_LIFT_ROOM, RAIL_COLLAPSED_EM } from "./rail-metrics.ts";
 
 /**
  * A TV screen that says one thing (not found, what went wrong) with the rail beside it, so Left
- * still leads elsewhere; with `onRetry`, Try again has focus.
+ * still leads elsewhere; with `onRetry`, Try again has focus, else `action` is the way on.
  */
 export const TvStatus = ({
   current,
   title,
   onRetry,
+  action,
 }: {
   readonly current: RailItem;
   readonly title: string;
   readonly onRetry?: (() => void) | undefined;
+  readonly action?: ReactNode;
 }) => (
   <>
     <StatusScreen
       title={title}
       actions={
-        onRetry === undefined ? undefined : (
+        onRetry === undefined ? (
+          action
+        ) : (
           <FocusButton label={m.action_try_again()} preferredFocus onPress={onRetry} />
         )
       }

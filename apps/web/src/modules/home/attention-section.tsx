@@ -3,12 +3,13 @@ import { m } from "@slipstream/i18n";
 import { Badge } from "~/ui/controls.tsx";
 import { Icon } from "~/ui/icon.tsx";
 import { StatusCard } from "~/modules/library/status-card.tsx";
-import { ChevronRightIcon, CloseIcon, ServerIcon, SuccessIcon, WarningIcon } from "~/ui/icons.ts";
+import { ChevronRightIcon, WarningIcon } from "~/ui/icons.ts";
 import { useOverlay } from "~/ui/overlay/use-overlay.tsx";
 import { Section } from "~/ui/page.tsx";
 import { Button } from "~/ui/primitives/button.tsx";
 import { Sk } from "~/ui/skeleton.tsx";
 import { ProblemCard } from "~/ui/states.tsx";
+import { issueGlyphs } from "./issue-glyphs.ts";
 import type { IssueAction, IssueText } from "./shape.ts";
 
 /** One shown card: its words and how to dismiss it (a no-op while loading). */
@@ -18,14 +19,8 @@ export interface AttentionCard {
   readonly onDismiss: () => void;
 }
 
-const glyphs = {
-  server: ServerIcon,
-  failed: CloseIcon,
-  warning: WarningIcon,
-  check: SuccessIcon,
-} as const;
-
-function ActionButton({ action, first }: { action: IssueAction; first: boolean }) {
+/** One fix of an issue: the first is the raised button, the others quiet. */
+export function IssueActionButton({ action, first }: { action: IssueAction; first: boolean }) {
   const overlay = useOverlay();
   const { target } = action;
   const variant = first ? "secondary" : "ghost";
@@ -84,7 +79,7 @@ function IssueActions({ actions }: { actions: readonly IssueAction[] }) {
   return (
     <div data-issue-actions="">
       {actions.map((action, at) => (
-        <ActionButton key={action.label} action={action} first={at === 0} />
+        <IssueActionButton key={action.label} action={action} first={at === 0} />
       ))}
     </div>
   );
@@ -150,7 +145,7 @@ export function AttentionSection({ cards }: { cards: readonly AttentionCard[] })
               {tone === "ok" ? (
                 <StatusCard
                   tone={tone}
-                  icon={glyphs[card.text.glyph]}
+                  icon={issueGlyphs[card.text.glyph]}
                   title={card.text.title}
                   text={card.text.text === "" ? undefined : card.text.text}
                   actions={<IssueActions actions={card.text.actions} />}
@@ -159,7 +154,7 @@ export function AttentionSection({ cards }: { cards: readonly AttentionCard[] })
               ) : (
                 <ProblemCard
                   tone={tone}
-                  icon={glyphs[card.text.glyph]}
+                  icon={issueGlyphs[card.text.glyph]}
                   title={card.text.title}
                   text={card.text.text}
                   actions={<IssueActions actions={card.text.actions} />}

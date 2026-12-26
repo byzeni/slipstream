@@ -31,6 +31,7 @@ export const useHome = (now: number) => {
   const channels = useQuery(queries.channels());
   const positions = useQuery(queries.continueWatching());
   const nowNext = useQuery(queries.nowNext());
+  const setup = useSetup();
   const model = useMemo(
     () =>
       homeModel(
@@ -46,13 +47,30 @@ export const useHome = (now: number) => {
     model,
     /** The library, for what "Watch live" opens on a channel being recorded. */
     recordings: recordings.data ?? [],
+    /** Whether a source is still missing, and whether this profile may add it. */
+    setup,
     // On now waits too, so its row arrives with the rest instead of pushing in under it.
-    loading: recordings.isPending || channels.isPending || nowNext.isPending,
+    loading: recordings.isPending || channels.isPending || nowNext.isPending || setup.loading,
     error: recordings.error ?? channels.error,
     retry: () => {
       void recordings.refetch();
       void channels.refetch();
     },
+  };
+};
+
+/**
+ * What the server still needs before there is anything to watch: with no source there are no
+ * channels and no guide, so the empty screens lead to adding one (`mayAdd`: an admin's to do).
+ */
+export const useSetup = () => {
+  const queries = useApiQueries();
+  const sources = useQuery(queries.sources());
+  const me = useQuery(queries.me());
+  return {
+    loading: sources.isPending || me.isPending,
+    noSource: sources.data?.length === 0,
+    mayAdd: me.data?.role === "admin",
   };
 };
 

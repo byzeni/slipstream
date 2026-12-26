@@ -54,7 +54,7 @@ export const problemItems = (
       title: failed
         ? m.library_failed_title({ title: entry.title })
         : m.library_incomplete_title({ title: entry.title }),
-      text: problem?.text ?? "",
+      text: problem?.detail ?? "",
     };
   }),
 ];

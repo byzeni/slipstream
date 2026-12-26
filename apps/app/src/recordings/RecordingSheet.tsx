@@ -35,6 +35,8 @@ export const RecordingSheet = ({
   const [confirming, setConfirming] = useState(false);
   const problem = problemLine(entry, entries, now);
   const rows = playRows(entry, now);
+  // Nothing was captured: there is nothing to keep (one protected before can still be let go).
+  const protectable = entry.protected || problem?.failed !== true;
   const { play, protect, remove } = useRecordingActions(entry, onClose);
   const marks = useMarkWatched([entry], false);
 
@@ -97,12 +99,14 @@ export const RecordingSheet = ({
               onPress={() => play(row.target)}
             />
           ))}
-          <OptionRow
-            icon={entry.protected ? "check" : "lock"}
-            title={entry.protected ? m.library_unprotect() : m.library_protect()}
-            preferredFocus={rows.length === 0}
-            onPress={protect}
-          />
+          {protectable ? (
+            <OptionRow
+              icon={entry.protected ? "check" : "lock"}
+              title={entry.protected ? m.library_unprotect() : m.library_protect()}
+              preferredFocus={rows.length === 0}
+              onPress={protect}
+            />
+          ) : null}
           {marks.rows.map((row) => (
             <OptionRow
               key={row.mark}
@@ -114,6 +118,7 @@ export const RecordingSheet = ({
           <OptionRow
             icon="delete"
             title={m.library_delete_ask()}
+            preferredFocus={rows.length === 0 && !protectable}
             onPress={() => setConfirming(true)}
           />
         </View>

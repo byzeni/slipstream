@@ -285,6 +285,13 @@ const Cell = memo(function Cell({
           ? colors.brand
           : undefined;
   const { programme } = cell;
+  // To the now line, in pixels from the cell's end (2 px short of the programme's): a share of
+  // the cell would be taken of the room inside its padding, and end short of now.
+  const leftPx =
+    (1 - cell.progress) *
+    ((epochMs(programme.end) - epochMs(programme.start)) / MINUTE) *
+    PHONE_PPM;
+  const elapsed = Math.min(cell.width, Math.max(0, cell.width + 2 - leftPx));
   return (
     <Pressable
       accessibilityRole="button"
@@ -355,7 +362,7 @@ const Cell = memo(function Cell({
             left: 0,
             bottom: 0,
             height: 0.18 * em,
-            width: `${Math.round(cell.progress * 100)}%`,
+            width: elapsed,
             backgroundColor: colors.brand,
           }}
         />
