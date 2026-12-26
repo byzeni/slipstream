@@ -145,7 +145,7 @@ export const shell = defineArea({
     error_choose_server: "Choose another server",
     error_offline: "No connection. Live TV and recordings come back when it does.",
     error_not_found: "This page doesn't exist.",
-    error_unexpected: "Something went wrong. Try again, or show the log for details.",
+    error_unexpected: "Something went wrong. Try again.",
     search_coming_up: "Coming up",
     search_recent: "Recent searches",
     search_start: "Find channels, shows and recordings",
@@ -294,8 +294,7 @@ export const shell = defineArea({
     error_choose_server: "Anderen Server wählen",
     error_offline: "Keine Verbindung. Live-TV und Aufnahmen sind wieder da, sobald sie steht.",
     error_not_found: "Diese Seite gibt es nicht.",
-    error_unexpected:
-      "Etwas ist schiefgelaufen. Versuch es noch einmal oder sieh dir die Details im Protokoll an.",
+    error_unexpected: "Etwas ist schiefgelaufen. Versuch es noch einmal.",
     search_coming_up: "Demnächst",
     search_recent: "Zuletzt gesucht",
     search_start: "Sender, Sendungen und Aufnahmen finden",

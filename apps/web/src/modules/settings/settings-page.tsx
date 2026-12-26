@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { User } from "@slipstream/domain";
@@ -72,8 +73,19 @@ function SectionNav({
   current: SettingsSection;
 }) {
   const lineupProblems = useLineupProblems();
+  const row = useRef<HTMLElement | null>(null);
+  // Below 1100 px the row scrolls sideways: the open section's pill is brought into it before the
+  // first paint. Only the row scrolls, never the page (as `scrollIntoView` might).
+  useLayoutEffect(() => {
+    const nav = row.current;
+    const pill = nav?.querySelector(`a[href="/settings/${current}"]`);
+    if (!nav || !pill) return;
+    const [outer, inner] = [nav.getBoundingClientRect(), pill.getBoundingClientRect()];
+    nav.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2;
+  }, [current]);
   return (
     <nav
+      ref={row}
       aria-label={m.settings_nav_label()}
       className="scroller -mx-(--gutter) gap-1.5 px-(--gutter) lg:sticky lg:top-[calc(var(--nav-h)+24px)] lg:mx-0 lg:grid lg:min-w-0 lg:gap-0.5 lg:overflow-visible lg:px-0"
     >

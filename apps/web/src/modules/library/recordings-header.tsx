@@ -49,6 +49,8 @@ function FreeSpace({ shown }: { shown: boolean }) {
 export function RecordingsHeader({ data }: { data: LibraryData }) {
   const scheduled = data.recordings.filter((entry) => entry.state === "scheduled").length;
   const { count: problems } = useIssues();
+  // The list failed and nothing is kept of it: neither count is known.
+  const unknown = data.error && data.recordings.length === 0;
   return (
     <>
       <PageHeader
@@ -59,12 +61,16 @@ export function RecordingsHeader({ data }: { data: LibraryData }) {
         label={m.library_tabs_label()}
         tabs={[
           { label: m.recordings_tab_library(), to: "/recordings" },
-          { label: m.library_title_scheduled(), to: "/recordings/scheduled", count: scheduled },
+          {
+            label: m.library_title_scheduled(),
+            to: "/recordings/scheduled",
+            count: unknown ? null : scheduled,
+          },
           {
             label: m.recordings_tab_problems(),
             to: "/recordings/problems",
-            count: problems,
-            ...(problems > 0 ? { tone: "warn" as const } : {}),
+            count: unknown ? null : problems,
+            ...(!unknown && problems > 0 ? { tone: "warn" as const } : {}),
           },
         ]}
       />

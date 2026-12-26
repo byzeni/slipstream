@@ -629,6 +629,24 @@ describe("Problems", () => {
     expect(view.host.textContent).toContain("Conflict");
   });
 
+  it("shows no counts when the recordings didn't load: a zero would say there are none", async () => {
+    const view = await render(<ProblemsPage />, "/", (api) => ({
+      ...api,
+      call: (f) =>
+        api.call((client) =>
+          f({
+            ...client,
+            recordings: {
+              ...client.recordings,
+              list: () => Effect.die(new Error("down")),
+            },
+          }),
+        ),
+    }));
+    await waitFor(() => expect(view.host.textContent).toContain("Recordings didn't load"));
+    expect(tabCount(view)).toBe("–");
+  });
+
   it("never says all is well while a source is unreachable", async () => {
     const view = await render(<ProblemsPage />, "/", undefined, (server) => {
       server.data.recordings = [];

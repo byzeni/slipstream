@@ -1,6 +1,6 @@
 import type { RecordingEntry, ScheduleConflict } from "@slipstream/api";
 import { epochMs, type RepeatAiring, type ResolveOption, resolveOptions } from "@slipstream/domain";
-import { m } from "@slipstream/i18n";
+import { m, shortTitle } from "@slipstream/i18n";
 import { Icon } from "~/ui/icon.tsx";
 import { WarningIcon } from "~/ui/icons.ts";
 import { Button } from "~/ui/primitives/button.tsx";
@@ -64,8 +64,11 @@ export function ConflictBox({
           >
             <span className="py-1.5">
               {option.kind === "skip"
-                ? m.library_resolve_skip({ title: option.entry.title })
-                : m.conflict_end_other({ title: option.entry.title, at: new Date(option.endAt) })}
+                ? m.library_resolve_skip({ title: shortTitle(option.entry.title) })
+                : m.conflict_end_other({
+                    title: shortTitle(option.entry.title),
+                    at: new Date(option.endAt),
+                  })}
             </span>
           </Button>
         ))}

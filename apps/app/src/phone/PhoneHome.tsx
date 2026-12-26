@@ -42,7 +42,7 @@ export const PhoneHome = () => {
   if (error !== null) {
     return (
       <StatusScreen
-        title={m.error_unexpected()}
+        title={m.home_error_title()}
         actions={<FocusButton label={m.action_try_again()} onPress={retry} />}
       />
     );

@@ -80,7 +80,8 @@ export interface TabLink {
   readonly label: string;
   readonly to: NonNullable<LinkProps["to"]>;
   /** A count after the label; `warn` tints it orange (Problems). */
-  readonly count?: number;
+  /** `null`: not known (its read failed), shown as a dash; a zero would say there are none. */
+  readonly count?: number | null | undefined;
   readonly tone?: "warn";
 }
 
@@ -96,7 +97,7 @@ export function TabLinks({ label, tabs }: { label: string; tabs: readonly TabLin
           {tab.label}
           {tab.count === undefined ? null : (
             <span className="tab-count sk" data-tone={tab.tone}>
-              {tab.count}
+              {tab.count ?? "–"}
             </span>
           )}
         </Link>

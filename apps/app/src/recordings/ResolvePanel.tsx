@@ -1,6 +1,6 @@
 import type { RecordingEntry } from "@slipstream/api";
 import { epochMs, type Resolution } from "@slipstream/domain";
-import { m, resolveIntro } from "@slipstream/i18n";
+import { m, resolveIntro, shortTitle } from "@slipstream/i18n";
 import { Text, View } from "react-native";
 import { useTheme } from "../theme/theme.ts";
 import { FocusButton } from "../ui/FocusButton.tsx";
@@ -23,8 +23,8 @@ const OptionLine = ({
   const { entry } = option;
   const title =
     option.kind === "skip"
-      ? m.library_resolve_skip({ title: entry.title })
-      : m.conflict_end_other({ title: entry.title, at: new Date(option.endAt) });
+      ? m.library_resolve_skip({ title: shortTitle(entry.title) })
+      : m.conflict_end_other({ title: shortTitle(entry.title), at: new Date(option.endAt) });
   const detail =
     option.kind === "skip"
       ? m.library_resolve_skip_detail({

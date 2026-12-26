@@ -201,7 +201,7 @@ export const TvRecordings = () => {
   if (loading) return <LibrarySkeleton />;
   // A failed refresh keeps what was loaded; only nothing at all is an error.
   if (error !== null && library.all.length === 0) {
-    return <TvStatus current="recordings" title={m.error_unexpected()} onRetry={retry} />;
+    return <TvStatus current="recordings" title={m.library_error_title()} onRetry={retry} />;
   }
 
   const openCard = (card: LibraryCard) => {
