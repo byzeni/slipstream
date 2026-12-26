@@ -20,7 +20,8 @@ export const TopBar = ({
   recordingNow,
   now,
   size,
-  pad,
+  left,
+  right,
   onBack,
   onPictureInPicture,
 }: {
@@ -32,7 +33,8 @@ export const TopBar = ({
   readonly recordingNow: boolean;
   readonly now: number;
   readonly size: number;
-  readonly pad: number;
+  readonly left: number;
+  readonly right: number;
   readonly onBack: () => void;
   readonly onPictureInPicture?: (() => void) | undefined;
 }) => {
@@ -42,8 +44,8 @@ export const TopBar = ({
     <View
       style={{
         position: "absolute",
-        left: pad,
-        right: pad,
+        left,
+        right,
         top: (isTV ? 2.2 : 1) * em,
         flexDirection: "row",
         alignItems: "center",

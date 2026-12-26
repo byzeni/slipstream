@@ -82,7 +82,8 @@ const PhoneSheet = ({ label, onClose, children }: SheetProps) => {
     >
       <BottomSheetScrollView
         contentContainerStyle={{
-          paddingHorizontal: 1.25 * em,
+          paddingLeft: insets.left + 1.25 * em,
+          paddingRight: insets.right + 1.25 * em,
           paddingTop: 0.25 * em,
           paddingBottom: insets.bottom + 1.25 * em,
           gap: 0.6 * em,

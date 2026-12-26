@@ -44,6 +44,7 @@ import { useApiQueries } from "../data/hooks.ts";
 import { useSession } from "../session/session-context.ts";
 import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from "react-native-reanimated";
 import { SchemeOverride, useTheme } from "../theme/theme.ts";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { CaptureTimeline } from "../ui/CaptureTimeline.tsx";
 import { PhoneScrub } from "./PhoneScrub.tsx";
@@ -163,6 +164,7 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
   const { colors, em, fonts, isTV, motion } = useTheme();
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<Record<keyof PlayerParams, string>>();
   const { kind, channelId, recordingId: recordingParam, start, end, from } = params;
   const target = useMemo(
@@ -766,7 +768,12 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
   const showOverlay = isTV ? chromeShown : !inPip;
   const size = isTV ? 1.05 : 0.85;
   const pad = (isTV ? 4 : 1) * em;
-  const barWidth = width - 2 * pad;
+  // Android's Back and Home bar (at the side while a phone lies sideways) and the camera lie over
+  // the picture: the controls keep clear of them.
+  const left = pad + insets.left;
+  const right = pad + insets.right;
+  const bottom = isTV ? 2.4 * em : Math.max(em, insets.bottom);
+  const barWidth = width - left - right;
   const labels =
     progress === undefined
       ? undefined
@@ -910,7 +917,7 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
         </View>
       ) : null}
       {stats === undefined || inPip ? null : (
-        <StatsOverlay rows={stats} top={(isTV ? 7.4 : 4.6) * em} left={pad} />
+        <StatsOverlay rows={stats} top={(isTV ? 7.4 : 4.6) * em} left={left} />
       )}
       {/* A short wait for data shows nothing; only a longer one shows the spinner. */}
       {spinnerShown ? <LoadingSpinner /> : null}
@@ -943,7 +950,8 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
             recordingNow={recordingNow || recordingShown(record)}
             now={now}
             size={size}
-            pad={pad}
+            left={left}
+            right={right}
             onBack={() => router.back()}
             onPictureInPicture={
               isTV
@@ -956,9 +964,9 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
           <View
             style={{
               position: "absolute",
-              left: pad,
-              right: pad,
-              bottom: (isTV ? 2.4 : 1) * em,
+              left,
+              right,
+              bottom,
               gap: (isTV ? 0.8 : 0.5) * em,
             }}
           >
