@@ -4,10 +4,10 @@ import {
   BottomSheetModal,
   BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import { type ReactNode, use, useCallback, useEffect, useRef } from "react";
 import { BackHandler, ScrollView, StyleSheet, Text, TVFocusGuideView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useTheme } from "../theme/theme.ts";
+import { SchemeOverride, useTheme } from "../theme/theme.ts";
 
 interface SheetProps {
   /** What a screen reader calls the sheet. */
@@ -41,6 +41,7 @@ const Backdrop = (props: BottomSheetBackdropProps) => (
 const PhoneSheet = ({ label, onClose, children }: SheetProps) => {
   const { colors, em, radii } = useTheme();
   const insets = useSafeAreaInsets();
+  const scheme = use(SchemeOverride);
   const ref = useRef<BottomSheetModal>(null);
   useEffect(() => {
     ref.current?.present();
@@ -87,7 +88,8 @@ const PhoneSheet = ({ label, onClose, children }: SheetProps) => {
           gap: 0.6 * em,
         }}
       >
-        {children}
+        {/* The modal draws its content elsewhere in the tree, where the player's dark is not known. */}
+        <SchemeOverride value={scheme}>{children}</SchemeOverride>
       </BottomSheetScrollView>
     </BottomSheetModal>
   );
