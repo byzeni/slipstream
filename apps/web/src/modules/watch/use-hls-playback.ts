@@ -40,6 +40,15 @@ export interface MediaTrack {
 /** How often the snapshot refreshes while nothing happens: live keeps growing while paused. */
 const SAMPLE_MS = 1000;
 
+/**
+ * The playlist at the address this page came from. The server's links name its public address,
+ * and a browser blocks those on a page opened at another one, such as the server's own at home.
+ */
+const atThisAddress = (url: string): string => {
+  const { pathname, search } = new URL(url, window.location.href);
+  return pathname + search;
+};
+
 /** A playlist or segment URL without its query: the same resource whatever token it carries. */
 export const resourcePath = (url: string): string => {
   const parsed = new URL(url, window.location.href);
@@ -153,7 +162,7 @@ export function useHlsPlayback(
 
   useEffect(() => {
     const video = videoRef.current;
-    const first = srcRef.current;
+    const first = srcRef.current === undefined ? undefined : atThisAddress(srcRef.current);
     if (!video || first === undefined) return;
     let anchors: readonly ClockAnchor[] = [];
     let clock: Pick<PlaybackSnapshot, "epochOffset" | "clock"> | null = null;

@@ -394,6 +394,12 @@ describe("hls.js playback", () => {
     await view.unmount();
   });
 
+  it("takes the stream from the address the page was opened at", async () => {
+    const view = await mount(<Harness src={`https://tv.example.com${first}`} />, noApi);
+    expect(onlyHls().loaded).toEqual([first]);
+    await view.unmount();
+  });
+
   it("loads another playlist paused when it was paused, playing when it was playing", async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (
       this: HTMLMediaElement,
