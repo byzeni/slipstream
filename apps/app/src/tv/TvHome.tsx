@@ -1,9 +1,9 @@
 import type { RecordingEntry } from "@slipstream/api";
 import { epochMs } from "@slipstream/domain";
 import { formatters, m } from "@slipstream/i18n";
-import { useRouter } from "expo-router";
-import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { ArtworkSubject } from "../data/artwork.ts";
 import { tvGuideDays, useHome, useWarmGuide } from "../data/hooks.ts";
 import { windowMarks } from "../data/capture-marks.ts";
@@ -19,6 +19,7 @@ import { Bone } from "../ui/Skeleton.tsx";
 import { useNow } from "../ui/use-now.ts";
 import { Backdrop } from "./Backdrop.tsx";
 import { CardRow } from "./CardRow.tsx";
+import { homeBack } from "./home-back.ts";
 import { useReturnFocus } from "./library/use-tv-navigation.ts";
 import { Rail, RailContent } from "./Rail.tsx";
 import { RecordingCard } from "./RecordingCard.tsx";
@@ -401,6 +402,37 @@ export const TvHome = () => {
     covered: todo.sheet !== null || addingSource,
   });
 
+  // Back opens the menu; from there it leaves (`homeBack`).
+  const [toMenu, setToMenu] = useState(false);
+  const menu = useRef<{ open: boolean; last: number | undefined }>({
+    open: false,
+    last: undefined,
+  });
+  const onMenu = useCallback((open: boolean) => {
+    menu.current.open = open;
+    if (!open) setToMenu(false);
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+        const at = Date.now();
+        const does = homeBack({ menuOpen: menu.current.open, now: at, last: menu.current.last });
+        menu.current.last = at;
+        if (does === "leave") return false;
+        if (does === "menu") {
+          // Counts as open from here, so Back still leaves should the menu not get the focus.
+          menu.current.open = true;
+          setToMenu(true);
+        }
+        return true;
+      });
+      return () => {
+        subscription.remove();
+        onMenu(false);
+      };
+    }, [onMenu]),
+  );
+
   if (loading) return <HomeSkeleton />;
   // A failed refresh keeps what was loaded; only nothing at all is an error.
   if (error !== null && recordings.length === 0) {
@@ -416,7 +448,7 @@ export const TvHome = () => {
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }]}>
       <HomeBackdrop spotlight={spotlight} hero={hero} entries={recordings} onNow={model.onNow} />
-      <Rail current="home" />
+      <Rail current="home" takeFocus={toMenu} onOpen={onMenu} />
       <RailContent>
         {/* The hero stays put; only the rows under it scroll, so its title is never cut. */}
         <View

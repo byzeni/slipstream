@@ -116,11 +116,14 @@ const RailButton = ({
 export const Rail = ({
   current,
   takeFocus = false,
+  onOpen,
   onCurrent,
 }: {
   readonly current: RailItem;
   /** The current item takes focus as the rail shows (the guide's Back). */
   readonly takeFocus?: boolean;
+  /** The rail opened (an item has focus) or closed again. */
+  readonly onOpen?: ((open: boolean) => void) | undefined;
   /** What the current item does instead of going to its tab's first screen. */
   readonly onCurrent?: (() => void) | undefined;
 }) => {
@@ -134,9 +137,13 @@ export const Rail = ({
   const onFocus = () => {
     if (collapseTimer.current !== undefined) clearTimeout(collapseTimer.current);
     setExpanded(true);
+    onOpen?.(true);
   };
   const onBlur = () => {
-    collapseTimer.current = setTimeout(() => setExpanded(false), 80);
+    collapseTimer.current = setTimeout(() => {
+      setExpanded(false);
+      onOpen?.(false);
+    }, 80);
   };
   useEffect(
     () => () => {
