@@ -5,6 +5,8 @@
  * first packet. A run is anchored to the wall clock once, when its first entry is seen
  * (`observedAt - end`), and every later segment in the run is placed by media time from that
  * anchor, so times stay contiguous and never drift. A jump in media time re-anchors the run.
+ * An upstream whose own clock runs fast would carry the run into the future, where a recording
+ * ends too early and live has nothing newer: past {@link MAX_AHEAD_MS} the wall clock decides.
  *
  * Limitation: an upstream that bursts buffered media on connect (faster than real time) shifts
  * the whole run later by the size of the burst, because the first segment is indexed right away
@@ -47,6 +49,14 @@ export interface IndexState {
 
 /** Media time jumps larger than this inside one run re-anchor the run. */
 const MEDIA_JUMP_SEC = 1;
+
+/**
+ * How far past the moment it was seen a segment may end. Buffered media sent on connect gets a
+ * run a little ahead; more than this is a broken upstream clock.
+ */
+export const MAX_AHEAD_MS = 60_000;
+/** The shortest a segment is cut to when the upstream clock runs fast. */
+const MIN_CUT_MS = 100;
 
 /** State for the first run of a capture. */
 export const initialIndexState = (captureId: string, runId: string): IndexState => ({
@@ -93,7 +103,10 @@ export const indexEntry = (
     anchorMs += state.previousEndMs - startMs;
     startMs = state.previousEndMs;
   }
-  const durationMs = Math.round((entry.endSec - entry.startSec) * 1000);
+  const mediaMs = Math.round((entry.endSec - entry.startSec) * 1000);
+  const durationMs = Math.min(mediaMs, Math.max(MIN_CUT_MS, observedAtMs + MAX_AHEAD_MS - startMs));
+  // What was cut comes off the anchor, so the next segment follows on.
+  anchorMs -= mediaMs - durationMs;
   const segment: Segment = {
     captureId: state.captureId,
     runId: state.runId,

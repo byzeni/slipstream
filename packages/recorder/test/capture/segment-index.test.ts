@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   indexEntry,
+  MAX_AHEAD_MS,
   initialIndexState,
   parseListLine,
   startRun,
@@ -93,5 +94,23 @@ describe("indexEntry", () => {
       [{ file: "b.ts", startSec: 3600, endSec: 3606 }, T0 + 22_000],
     ]);
     expect(out[1]?.segment.startMs).toBe(T0 + 16_000);
+  });
+
+  it("stays near the wall clock when the upstream's own clock runs fast", () => {
+    // Twenty minutes of a clock at double speed: 12 s of media time every 6 s.
+    const entries = Array.from({ length: 200 }, (_, i): [ListEntry, number] => [
+      { file: `${i}.ts`, startSec: i * 12, endSec: (i + 1) * 12 },
+      T0 + (i + 1) * 6000,
+    ]);
+    const first = feed(startRun(initialIndexState("c1", ""), "r1"), entries);
+    const ends = first.out.map((r) => r.segment.startMs + r.segment.durationMs);
+    ends.forEach((end, i) => expect(end - T0 - (i + 1) * 6000).toBeLessThanOrEqual(MAX_AHEAD_MS));
+    // No holes and no overlaps on the way.
+    first.out.slice(1).forEach((r, i) => expect(r.segment.startMs).toBe(ends[i]));
+    // A good clock again: whole segments, right after the others.
+    const second = feed(startRun(first.state, "r2"), [
+      [{ file: "x.ts", startSec: 0, endSec: 6 }, T0 + 1_206_000],
+    ]);
+    expect(second.out[0]?.segment).toMatchObject({ startMs: ends.at(-1), durationMs: 6000 });
   });
 });
