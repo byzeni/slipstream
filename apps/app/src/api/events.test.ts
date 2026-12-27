@@ -215,3 +215,23 @@ describe("RecordingRemoved", () => {
     client.clear();
   });
 });
+
+describe("CaptureChanged", () => {
+  it("only refreshes the recordings when one runs on the channel", async () => {
+    const event = { _tag: "CaptureChanged", captureId: "c", channelId: "one", state: "running" };
+    const update = cacheUpdateFor(event as never, false);
+    if (update === undefined) throw new Error("no update");
+    const client = new QueryClient();
+    const stale = () => client.getQueryState(queryKeys.recordings)?.isInvalidated;
+    client.setQueryData(queryKeys.recordings, [
+      { id: "a", state: "completed", channelId: "one" },
+      { id: "b", state: "recording", channelId: "two" },
+    ]);
+    await applyCacheUpdate(client, update);
+    expect(stale()).toBe(false);
+    client.setQueryData(queryKeys.recordings, [{ id: "a", state: "recording", channelId: "one" }]);
+    await applyCacheUpdate(client, update);
+    expect(stale()).toBe(true);
+    client.clear();
+  });
+});

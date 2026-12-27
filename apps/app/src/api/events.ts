@@ -1,5 +1,5 @@
-import { ServerEvent } from "@slipstream/api";
-import type { RecordingId } from "@slipstream/domain";
+import { type RecordingEntry, ServerEvent } from "@slipstream/api";
+import type { ChannelId, RecordingId } from "@slipstream/domain";
 import type { QueryClient } from "@tanstack/react-query";
 import { Cause, Data, Effect, Option, Queue, Schedule, Schema, Stream } from "effect";
 import type { Connection } from "./client.ts";
@@ -144,7 +144,8 @@ export const invalidationsFor = (event: ServerEvent, reconnected: boolean): read
         queryKeys.guideRepeatsAll,
       ];
     case "CaptureChanged":
-      return [queryKeys.recordingsAll];
+      // Only what records on the channel, see `CacheUpdate.captureOn`.
+      return [];
     case "SourceHealthChanged":
       // No screen on the app shows source health yet.
       return [];
@@ -160,6 +161,11 @@ export interface CacheUpdate {
   /** Queries to mark stale. */
   readonly invalidate: readonly QueryKey[];
   /**
+   * A stream started or stopped on this channel: the recordings are stale only when one runs
+   * there. Watching live does this at every channel change, and the list is long.
+   */
+  readonly captureOn?: ChannelId;
+  /**
    * A repeat that replaced a damaged recording (`RecordingReplaced`): the app says so while it
    * is open ("Tatort replaced by the repeat from Wed 25").
    */
@@ -174,6 +180,7 @@ export const cacheUpdateFor = (
   const invalidate = invalidationsFor(event, reconnected);
   if (event._tag === "RecordingRemoved") return { removed: event.recordingId, invalidate };
   if (event._tag === "RecordingReplaced") return { replaced: event.id, invalidate };
+  if (event._tag === "CaptureChanged") return { captureOn: event.channelId, invalidate };
   return invalidate.length === 0 ? undefined : { invalidate };
 };
 
@@ -183,7 +190,13 @@ export const cacheUpdateFor = (
  * the stale queries refetch.
  */
 export const applyCacheUpdate = (client: QueryClient, update: CacheUpdate): Promise<void> => {
-  const { removed } = update;
+  const { removed, captureOn } = update;
+  const recording =
+    captureOn !== undefined &&
+    (client.getQueryData<readonly RecordingEntry[]>(queryKeys.recordings) ?? []).some(
+      (entry) => entry.state === "recording" && entry.channelId === captureOn,
+    );
+  const stale = recording ? [...update.invalidate, queryKeys.recordingsAll] : update.invalidate;
   if (removed !== undefined) {
     client.setQueriesData<readonly { readonly id: string }[]>(
       { queryKey: queryKeys.recordings },
@@ -191,9 +204,9 @@ export const applyCacheUpdate = (client: QueryClient, update: CacheUpdate): Prom
     );
     client.removeQueries({ queryKey: queryKeys.recording(removed), exact: true });
   }
-  return Promise.all(
-    update.invalidate.map((queryKey) => client.invalidateQueries({ queryKey })),
-  ).then(() => undefined);
+  return Promise.all(stale.map((queryKey) => client.invalidateQueries({ queryKey }))).then(
+    () => undefined,
+  );
 };
 
 /**
