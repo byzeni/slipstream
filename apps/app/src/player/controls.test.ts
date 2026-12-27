@@ -6,6 +6,7 @@ import {
   focusPart,
   hideControls,
   AUTO_HIDE_MS,
+  heldControls,
   initialControls,
   keepControls,
   shownControls,
@@ -231,6 +232,21 @@ describe("one press, one effect", () => {
     for (const key of ["select", "left", "right", "up", "down"] as const) {
       expect(pressOnce(shown, key, 100).commands).toEqual([]);
     }
+  });
+
+  it("opens the timeline for an arrow held with hidden controls, and scrubs until it comes up", () => {
+    const opened = heldControls(initialControls, "right", 500);
+    expect(opened.mode).toBe("timeline");
+    expect(repeatsWhileHeld(opened, "right")).toBe(true);
+    const { state, commands } = press(["right", "right", "right", ["right", "up"]], opened);
+    expect(commands).toEqual([{ _tag: "SeekBy", seconds: 30 }]);
+    expect(state.mode).toBe("timeline");
+  });
+
+  it("leaves other held keys, and shown controls, as they are", () => {
+    expect(heldControls(initialControls, "select", 500)).toBe(initialControls);
+    expect(heldControls(shown, "right", 500)).toBe(shown);
+    expect(heldControls(timeline, "right", 500)).toBe(timeline);
   });
 
   it("repeats a held arrow only while it scrubs the timeline", () => {

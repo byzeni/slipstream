@@ -63,6 +63,7 @@ import {
   keepControls,
   playerKeyFor,
   reduceKey,
+  heldControls,
   repeatsWhileHeld,
   shownControls,
   tapPicture,
@@ -185,6 +186,8 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
   const [optionsOpen, setOptionsOpen] = useState(false);
   // TV: after Options closes, focus goes back to its button rather than nowhere.
   const [optionsClosed, setOptionsClosed] = useState(false);
+  // TV: the controls opened for a held arrow, so focus starts on the timeline.
+  const [heldOpen, setHeldOpen] = useState(false);
   // Record's sheets: the full record options, or Extend and Stop while it records.
   const [recordSheet, setRecordSheet] = useState<"options" | "recording" | undefined>(undefined);
   const [recordBusy, setRecordBusy] = useState(false);
@@ -282,7 +285,10 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
   const [lastMode, setLastMode] = useState(controls.mode);
   if (controls.mode !== lastMode) {
     setLastMode(controls.mode);
-    if (controls.mode === "hidden") setOptionsClosed(false);
+    if (controls.mode === "hidden") {
+      setOptionsClosed(false);
+      setHeldOpen(false);
+    }
   }
 
   // Resume position for recordings. The saver reads the recording's state when it saves, so a
@@ -401,8 +407,13 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
   const [pendingSeek, setPendingSeek] = useState<
     { readonly target: number; readonly at: number } | undefined
   >(undefined);
+  const pendingSeekRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    pendingSeekRef.current = pendingSeek?.target;
+  }, [pendingSeek]);
   const seek = useCallback((position: number | undefined) => {
     if (position === undefined) return;
+    pendingSeekRef.current = position;
     video.current?.seek(position);
     setPendingSeek({ target: position, at: Date.now() });
   }, []);
@@ -413,7 +424,10 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
       switch (command._tag) {
         case "SeekBy": {
           const current = progressRef.current;
-          if (current !== undefined) seek(relativeTarget(current, command.seconds));
+          if (current === undefined) return;
+          // Pressed again before the last seek got there: it goes on from that seek's target.
+          const currentTime = pendingSeekRef.current ?? current.currentTime;
+          seek(relativeTarget({ ...current, currentTime }, command.seconds));
           return;
         }
         case "TogglePause":
@@ -461,6 +475,13 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
       const key = press === undefined ? undefined : playerKeyFor(press.key);
       // Back is the BackHandler's alone, so it never counts twice.
       if (press === undefined || key === undefined || key === "back") return;
+      if (press.held === true && press.phase === "down") {
+        const opened = heldControls(controlsRef.current, key, Date.now());
+        if (opened !== controlsRef.current) {
+          controlsRef.current = opened;
+          setHeldOpen(true);
+        }
+      }
       feed(key, press.phase);
       if (
         press.held === true &&
@@ -753,7 +774,7 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
           ? pendingSeek.target
           : controls.scrub === 0
             ? undefined
-            : progress.currentTime + controls.scrub;
+            : (pendingSeek?.target ?? progress.currentTime) + controls.scrub;
   const bar = playerBar({ ...barInput, at: heading ?? playedAt });
   const timelineMarks = {
     captured:
@@ -975,7 +996,7 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
             <View>
               <AboveBar bar={bar} labels={labels} width={barWidth} />
               {isTV ? (
-                <TimelineFocus onFocus={() => onFocusPart("timeline")}>
+                <TimelineFocus preferredFocus={heldOpen} onFocus={() => onFocusPart("timeline")}>
                   <CaptureTimeline
                     width={barWidth}
                     focused={controls.mode === "timeline"}
@@ -1027,7 +1048,7 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
                   ? trackLabel(currentTrack)
                   : undefined
               }
-              playFocus={!optionsOpen && !optionsClosed}
+              playFocus={!optionsOpen && !optionsClosed && !heldOpen}
               optionsFocus={!optionsOpen && optionsClosed}
               onFromStart={() => seek(startTarget())}
               onSkip={(seconds) => apply({ _tag: "SeekBy", seconds })}

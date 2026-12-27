@@ -74,6 +74,9 @@ export const initialControls: ControlsState = {
   hold: idleHold,
 };
 
+const isArrow = (key: PlayerKey): boolean =>
+  key === "left" || key === "right" || key === "rewind" || key === "fastForward";
+
 type Result = { readonly state: ControlsState; readonly command: PlayerCommand | undefined };
 
 const show = (state: ControlsState, mode: ControlsMode, now: number): ControlsState => ({
@@ -179,8 +182,7 @@ export const reduceKey = (
   now: number,
 ): Result => {
   if (phase === "down") return keyDown(state, key, now);
-  const arrow = key === "left" || key === "right" || key === "rewind" || key === "fastForward";
-  if (state.mode === "timeline" && arrow && state.scrub !== 0) {
+  if (state.mode === "timeline" && isArrow(key) && state.scrub !== 0) {
     return {
       state: { ...state, scrub: 0, hold: idleHold },
       command: { _tag: "SeekBy", seconds: state.scrub },
@@ -192,12 +194,18 @@ export const reduceKey = (
 /**
  * Whether a held key keeps repeating. react-native-tvos sends a held arrow down once more (as
  * `longLeft` and so on) and then nothing until it comes up, so the player repeats it itself while
- * it scrubs the focused timeline, the only place a hold accelerates. Hidden controls skip once per
- * press; the row's buttons are native focus's.
+ * it scrubs the timeline, the only place a hold accelerates (hidden controls open it first,
+ * {@link heldControls}); the row's buttons are native focus's.
  */
 export const repeatsWhileHeld = (state: ControlsState, key: PlayerKey): boolean =>
-  state.mode === "timeline" &&
-  (key === "left" || key === "right" || key === "rewind" || key === "fastForward");
+  state.mode === "timeline" && isArrow(key);
+
+/**
+ * An arrow held with hidden controls: the timeline opens, so the hold goes on as a scrub. Its
+ * first press skipped already, as a single one does.
+ */
+export const heldControls = (state: ControlsState, key: PlayerKey, now: number): ControlsState =>
+  state.mode === "hidden" && isArrow(key) ? show(state, "timeline", now) : state;
 
 /**
  * Advances time: hides the controls and the pill when their time is up. `hold` keeps the

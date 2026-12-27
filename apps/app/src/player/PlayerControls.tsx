@@ -279,9 +279,12 @@ export const ControlsRow = ({
  * the stop itself presses nothing. On phone it is just the timeline.
  */
 export const TimelineFocus = ({
+  preferredFocus,
   onFocus,
   children,
 }: {
+  /** The controls opened for a held arrow: focus starts here, not on Play. */
+  readonly preferredFocus: boolean;
   readonly onFocus: () => void;
   readonly children: ReactNode;
 }) => {
@@ -289,7 +292,12 @@ export const TimelineFocus = ({
   if (!isTV) return children;
   return (
     <TVFocusGuideView autoFocus trapFocusLeft trapFocusRight trapFocusUp>
-      <Pressable focusable accessibilityLabel={m.timeline_position_label()} onFocus={onFocus}>
+      <Pressable
+        focusable
+        hasTVPreferredFocus={preferredFocus}
+        accessibilityLabel={m.timeline_position_label()}
+        onFocus={onFocus}
+      >
         {children}
       </Pressable>
     </TVFocusGuideView>
