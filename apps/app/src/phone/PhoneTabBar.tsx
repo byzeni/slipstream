@@ -49,7 +49,10 @@ export const PhoneTabBar = ({ state, navigateToTab }: BottomTabBarProps) => {
             style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 0.25 * em }}
           >
             <Icon name={tab.icon} size={1.5 * em} color={active ? colors.brand : colors.fg3} />
+            {/* Capped and on one line: larger, a long word would push its icon out of the bar. */}
             <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
               style={{
                 fontFamily: active ? fonts.fUiSemiBold : fonts.fUi,
                 fontSize: 0.78 * em,
