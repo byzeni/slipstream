@@ -1,7 +1,14 @@
 import { m } from "@slipstream/i18n";
 import { useRouter, type Href } from "expo-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, TVFocusGuideView, View } from "react-native";
+import { type ReactNode, type Ref, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type HostInstance,
+  Pressable,
+  StyleSheet,
+  Text,
+  TVFocusGuideView,
+  View,
+} from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -36,6 +43,7 @@ const RAIL_EXPANDED_EM = 15;
 
 /** One rail entry: an icon, and its label while the rail is expanded. */
 const RailButton = ({
+  ref,
   icon,
   label,
   current,
@@ -45,6 +53,7 @@ const RailButton = ({
   onBlur,
   onPress,
 }: {
+  readonly ref: Ref<HostInstance> | undefined;
   readonly icon: IconName;
   readonly label: string;
   readonly current: boolean;
@@ -59,6 +68,7 @@ const RailButton = ({
   const fg = focused ? colors.onBrand : current ? colors.fg : colors.fg3;
   return (
     <Pressable
+      ref={ref}
       onPress={onPress}
       onFocus={() => {
         setFocused(true);
@@ -131,6 +141,9 @@ export const Rail = ({
   const router = useRouter();
   const toTabRoot = useToTabRoot();
   const [expanded, setExpanded] = useState(false);
+  // The menu opens at the page it lies over, not at the item it was left from.
+  const [here, setHere] = useState<HostInstance | null>(null);
+  const opensAt = useMemo(() => (here === null ? undefined : [here]), [here]);
   const collapseTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Moving between items blurs one before focusing the next; wait a beat before collapsing.
@@ -204,6 +217,7 @@ export const Rail = ({
         {/* Up and Down stay in the open menu: it lies over the page, whose buttons can be nearer. */}
         <TVFocusGuideView
           autoFocus
+          {...(opensAt === undefined ? {} : { destinations: opensAt })}
           trapFocusUp
           trapFocusDown
           style={{ gap: 0.6 * em, paddingRight: 1.2 * em }}
@@ -211,6 +225,7 @@ export const Rail = ({
           {items.map((item) => (
             <RailButton
               key={item.id}
+              ref={item.id === current ? setHere : undefined}
               icon={item.icon}
               label={item.label()}
               current={item.id === current}
