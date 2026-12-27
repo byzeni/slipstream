@@ -295,6 +295,7 @@ export const TimelineFocus = ({
       <Pressable
         focusable
         hasTVPreferredFocus={preferredFocus}
+        accessibilityRole="adjustable"
         accessibilityLabel={m.timeline_position_label()}
         onFocus={onFocus}
       >

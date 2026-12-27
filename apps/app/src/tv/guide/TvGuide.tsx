@@ -428,6 +428,7 @@ export const TvGuide = () => {
             if (programme !== undefined) setSheetFor(programme);
           }}
           hasTVPreferredFocus={!railOpen}
+          accessibilityRole="button"
           accessibilityLabel={
             programme === undefined
               ? [channel?.name, m.guide_no_info()].filter((part) => part !== undefined).join(", ")
