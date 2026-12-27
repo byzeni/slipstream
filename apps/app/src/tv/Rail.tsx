@@ -201,7 +201,13 @@ export const Rail = ({
         <View style={{ paddingLeft: 0.55 * em, marginBottom: 2.2 * em }}>
           <BrandMark size={2.2 * em} />
         </View>
-        <TVFocusGuideView autoFocus style={{ gap: 0.6 * em, paddingRight: 1.2 * em }}>
+        {/* Up and Down stay in the open menu: it lies over the page, whose buttons can be nearer. */}
+        <TVFocusGuideView
+          autoFocus
+          trapFocusUp
+          trapFocusDown
+          style={{ gap: 0.6 * em, paddingRight: 1.2 * em }}
+        >
           {items.map((item) => (
             <RailButton
               key={item.id}

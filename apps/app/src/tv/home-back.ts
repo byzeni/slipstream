@@ -11,7 +11,7 @@ export type HomeBack = "menu" | "ignore" | "leave";
 export const homeBack = (input: {
   readonly menuOpen: boolean;
   readonly now: number;
-  /** When Back was last pressed on Home; undefined before the first. */
+  /** When Back was last pressed on Home, or the menu showed; undefined before the first. */
   readonly last: number | undefined;
 }): HomeBack => {
   if (!input.menuOpen) return "menu";

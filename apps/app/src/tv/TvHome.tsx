@@ -410,7 +410,9 @@ export const TvHome = () => {
   });
   const onMenu = useCallback((open: boolean) => {
     menu.current.open = open;
-    if (!open) setToMenu(false);
+    // A Back meant for a menu that was slow to show must not leave: the wait starts when it shows.
+    if (open) menu.current.last = Date.now();
+    else setToMenu(false);
   }, []);
   useFocusEffect(
     useCallback(() => {
