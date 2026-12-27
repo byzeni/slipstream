@@ -21,7 +21,6 @@ import type { CardText, RowText } from "./shape.ts";
 export function HomeRow({ row, children }: { row: RowText; children: ReactNode }) {
   return (
     <Section
-      aria-label={row.title}
       title={row.title}
       {...(row.more === undefined ? {} : { more: row.more })}
       data-home-row={row.key}

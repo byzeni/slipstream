@@ -242,9 +242,9 @@ export function ScheduledPage() {
           <>
             {!drawable ? (
               <section className="mb-7" data-scheduled-skeleton="">
-                <h3 className="mb-2 py-2 text-sm font-semibold text-fg-2">
+                <h2 className="mb-2 py-2 text-sm font-semibold text-fg-2">
                   <Sk chars={8} />
-                </h3>
+                </h2>
                 <div className="grid gap-0.5">
                   {placeholderList(undefined, 5, (index) => index).map((index) => (
                     <div
@@ -271,9 +271,9 @@ export function ScheduledPage() {
                   className="mb-7"
                   aria-label={dayPill(day.day, now, data.timeZone)}
                 >
-                  <h3 className="sticky top-[calc(var(--nav-h)+var(--safe-t))] z-2 mb-2 bg-bg py-2 text-sm font-semibold text-fg-2">
+                  <h2 className="sticky top-[calc(var(--nav-h)+var(--safe-t))] z-2 mb-2 bg-bg py-2 text-sm font-semibold text-fg-2">
                     <Sk>{dayPill(day.day, now, data.timeZone)}</Sk>
-                  </h3>
+                  </h2>
                   <div className="grid gap-0.5">
                     {day.rows.map((row) => (
                       <ScheduledItem key={row.entry.id} row={row} data={data} />

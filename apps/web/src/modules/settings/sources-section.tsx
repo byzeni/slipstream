@@ -139,6 +139,7 @@ function SourceCard({
         <div className="flex flex-wrap items-center gap-1 max-sm:-ml-2">
           <IconButton
             size="sm"
+            aria-describedby={`source-${source.id}`}
             label={unreachable ? m.source_test_again() : m.source_refresh()}
             disabled={refresh.isPending}
             onClick={() =>
@@ -150,13 +151,19 @@ function SourceCard({
           >
             <Icon icon={RefreshIcon} size={16} />
           </IconButton>
-          <Button size="sm" variant="ghost" onClick={() => openPicker(source.id)}>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-describedby={`source-${source.id}`}
+            onClick={() => openPicker(source.id)}
+          >
             {source.reviewedAt !== undefined && (fresh.data ?? 0) > 0
               ? m.picker_new_streams({ count: fresh.data ?? 0 })
               : m.picker_title()}
           </Button>
           <Button
             size="sm"
+            aria-describedby={`source-${source.id}`}
             variant="ghost"
             onClick={() => overlay.open({ kind: "dlg", name: "source", arg: source.id })}
           >
@@ -164,6 +171,7 @@ function SourceCard({
           </Button>
           <Button
             size="sm"
+            aria-describedby={`source-${source.id}`}
             variant="ghost"
             busy={update.isPending}
             onClick={() =>

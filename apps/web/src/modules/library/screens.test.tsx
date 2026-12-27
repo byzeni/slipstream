@@ -484,7 +484,7 @@ describe("scheduled", () => {
   it("writes days in the pills' notation without repeating the day in every row", async () => {
     const view = await render(<ScheduledPage />);
     await view.waitFor(() => expect(view.text()).toContain("Darts: Grand Slam - Finale"));
-    const headings = [...view.host.querySelectorAll("h3")].map((h) => h.textContent ?? "");
+    const headings = [...view.host.querySelectorAll("h2")].map((h) => h.textContent ?? "");
     expect(headings[0]).toMatch(/^(Today|Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2}$/u);
     const firstRow = view.host.querySelector("section .grid > div");
     expect(firstRow?.textContent ?? "").not.toContain(headings[0] ?? "-");
