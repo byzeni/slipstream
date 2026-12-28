@@ -152,6 +152,8 @@ export type Behaviour =
   | { readonly _tag: "Live" }
   /** Answers with this HTTP status (403, 429, 509) on every connection. */
   | { readonly _tag: "Refuse"; readonly status: number }
+  /** Answers 509 on the first `times` connections, then delivers. */
+  | { readonly _tag: "RefuseFirst"; readonly times: number }
   /** Connection refused on every attempt, until the reconnect schedule gives up. */
   | { readonly _tag: "Down" }
   /** Delivers for `afterMs`, goes silent for `outageMs`, then delivers again. */
@@ -299,6 +301,10 @@ export const fakeCapture = (behaviours: Readonly<Record<string, Behaviour>>, log
                 return yield* deliver(Number.POSITIVE_INFINITY);
               case "Refuse":
                 return yield* refuse(behaviour.status);
+              case "RefuseFirst":
+                return log.started.filter((started) => started === url).length <= behaviour.times
+                  ? yield* refuse(509)
+                  : yield* deliver(Number.POSITIVE_INFINITY);
               case "ProviderLimit":
                 return connectionsOnHost > behaviour.max
                   ? yield* refuse(509)

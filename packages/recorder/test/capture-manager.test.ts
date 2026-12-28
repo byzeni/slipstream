@@ -8,6 +8,7 @@ import {
   daserste,
   eventsOf,
   makeHarness,
+  arte,
   prosieben,
   settle,
   singleSource,
@@ -272,6 +273,26 @@ describe("CaptureManager", () => {
         assert.strictEqual(harness.log.active.get(url(prosieben)), 0);
         assert.strictEqual((yield* stateOf(skyF1))?.state, "running");
         assert.strictEqual((yield* eventsOf("SourceRefused")).length, 1);
+      }).pipe(Effect.provide(managerLayer));
+    }),
+  );
+
+  it.effect("asks again at once while the provider still counts the stream it freed", () =>
+    Effect.gen(function* () {
+      const { harness, managerLayer } = yield* makeHarness({
+        behaviours: { [url(skyF1)]: { _tag: "RefuseFirst", times: 3 } },
+      });
+      yield* Effect.gen(function* () {
+        yield* lease(prosieben, "sofa", "live");
+        yield* lease(arte, "kitchen", "live");
+        yield* advance(0.2);
+        yield* lease(skyF1, "race", "recording");
+        // Neither is a second viewer's stream taken, nor a minute of the show lost.
+        yield* advance(0.5);
+        const watched = [prosieben, arte].filter((id) => harness.log.active.get(url(id)) === 1);
+        assert.strictEqual(watched.length, 1);
+        assert.strictEqual(harness.log.active.get(url(skyF1)), 1);
+        assert.strictEqual((yield* stateOf(skyF1))?.state, "running");
       }).pipe(Effect.provide(managerLayer));
     }),
   );

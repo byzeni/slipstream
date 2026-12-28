@@ -68,6 +68,8 @@ export type ConsumerKind = "recording" | "live";
 const RANK: Record<ConsumerKind, number> = { recording: 0, live: 1 };
 /** The rank of a lingering capture (no consumer left): below everyone, so it gives way first. */
 const LINGERING = Number.POSITIVE_INFINITY;
+/** How long a provider may go on counting a stream we freed; no other is taken meanwhile. */
+const FREED_GRACE_MS = 5000;
 
 /** One consumer of a channel capture. Ids are unique per channel. */
 export interface Consumer {
@@ -713,6 +715,7 @@ const makeCaptureManager = Effect.fnUntraced(function* (options: CaptureManagerO
   /** Keeps a session's capture going until its scope closes. */
   const supervise = (session: Session, wake: PubSub.Subscription<void>) =>
     Effect.gen(function* () {
+      let askAgainUntilMs = 0;
       while (true) {
         if (session.slot === undefined) {
           const now = yield* Clock.currentTimeMillis;
@@ -795,6 +798,7 @@ const makeCaptureManager = Effect.fnUntraced(function* (options: CaptureManagerO
           // one of a lingering channel.
           const freed = yield* lock.withPermit(
             Effect.gen(function* () {
+              if (now < askAgainUntilMs) return [];
               const rank = bestRank(session);
               const victim = victimOn(stream.sourceId, rank);
               if (victim === undefined) return [];
@@ -804,6 +808,9 @@ const makeCaptureManager = Effect.fnUntraced(function* (options: CaptureManagerO
           );
           if (freed.length > 0) {
             yield* shutDown(freed);
+            askAgainUntilMs = (yield* Clock.currentTimeMillis) + FREED_GRACE_MS;
+          }
+          if (now < askAgainUntilMs) {
             yield* Effect.sleep(preemptRetryMs);
             continue;
           }
