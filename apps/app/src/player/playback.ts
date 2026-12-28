@@ -289,6 +289,17 @@ export const positionForInstant = (
   return Math.min(Math.max(0, target), Math.max(0, end));
 };
 
+/** Media3's `ERROR_CODE_BEHIND_LIVE_WINDOW` (1002) as react-native-video reports it on Android. */
+const BEHIND_LIVE_WINDOW = "21002";
+
+/**
+ * Whether playback stopped because its place left the rewind window (paused for longer than live
+ * TV goes back). The native player then goes to live by itself, so it is no failure to show.
+ */
+export const isBehindLiveWindow = (event: {
+  readonly error: { readonly errorCode?: string | undefined };
+}): boolean => event.error.errorCode === BEHIND_LIVE_WINDOW;
+
 /** The share of its bandwidth estimate Media3's adaptive selection lets a variant use. */
 const MEDIA3_BANDWIDTH_FRACTION = 0.7;
 

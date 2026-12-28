@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { recording } from "../../tests/fixtures.ts";
 import {
   channelPlayTarget,
+  isBehindLiveWindow,
   networkKindFor,
   parsePlayerParams,
   playerParams,
@@ -270,5 +271,13 @@ describe("sessionFailure", () => {
       sessionFailure(Effect.fail(new InvalidInput({ problems: [] }))),
     );
     expect(Exit.isFailure(exit)).toBe(true);
+  });
+});
+
+describe("isBehindLiveWindow", () => {
+  it("tells a spot that left the rewind window from other errors", () => {
+    expect(isBehindLiveWindow({ error: { errorCode: "21002" } })).toBe(true);
+    expect(isBehindLiveWindow({ error: { errorCode: "22001" } })).toBe(false);
+    expect(isBehindLiveWindow({ error: {} })).toBe(false);
   });
 });

@@ -71,6 +71,7 @@ import {
   type PlayerKey,
 } from "./controls.ts";
 import {
+  isBehindLiveWindow,
   parsePlayerParams,
   playerParams,
   positionForInstant,
@@ -852,7 +853,9 @@ const PlayerBody = ({ onRetry }: { readonly onRetry: () => void }) => {
             playerParams({ _tag: "Live", channelId: channelOfTarget, from: "live" }),
           );
         }}
-        onError={() => setFailed(true)}
+        onError={(event) => {
+          if (target?._tag !== "Live" || !isBehindLiveWindow(event)) setFailed(true);
+        }}
       />
       {isTV && !chromeShown ? (
         // While the controls are hidden (unmounted) something must hold the TV's focus:
