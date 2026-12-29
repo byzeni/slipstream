@@ -7,6 +7,7 @@ import {
   runningRecordings,
   seed,
   settle,
+  unrecorded,
 } from "./support/session.ts";
 
 /*
@@ -40,12 +41,9 @@ const futureProgramme = async (page: Page): Promise<Programme> => {
   const from = new Date(Date.now() + 60 * 60_000).toISOString();
   const to = new Date(Date.now() + 6 * 60 * 60_000).toISOString();
   const window = await call.get<Programme[]>(`/api/guide?from=${from}&to=${to}`);
-  const recorded = new Set(
-    (await call.get<Entry[]>("/api/recordings")).map((entry) => entry.programmeId),
-  );
+  const free = await unrecorded(page);
   const programme = window.find(
-    (candidate) =>
-      Date.parse(candidate.start) > Date.now() + 30 * 60_000 && !recorded.has(candidate.id),
+    (candidate) => Date.parse(candidate.start) > Date.now() + 30 * 60_000 && free(candidate),
   );
   if (programme === undefined) throw new Error("no future programme in the guide");
   return programme;

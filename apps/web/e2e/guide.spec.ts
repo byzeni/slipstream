@@ -8,7 +8,8 @@ import {
   expectOverlaysFit,
   smallTargets,
 } from "./support/layout.ts";
-import { api, requireServer, seed, settle } from "./support/session.ts";
+import { guideCanvas } from "./support/guide.ts";
+import { api, requireServer, seed, settle, unrecorded } from "./support/session.ts";
 
 /*
  * The guide against a real server with the fake source (`pnpm e2e`): one scroller, no shift on
@@ -47,9 +48,7 @@ const seriesRepeat = async (page: Page) => {
   const listed = (await call.get<Programme[]>(`/api/guide?from=${from}&to=${to}`)).filter(
     (programme) => programme.channelId === series.id && programme.episode !== undefined,
   );
-  const recorded = new Set(
-    (await call.get<{ programmeId?: string }[]>("/api/recordings")).map((e) => e.programmeId),
-  );
+  const free = await unrecorded(page);
   const episodeOf = (p: Programme) => `${p.title}|${p.episode?.season}|${p.episode?.episode}`;
   const laterOf = (first: Programme) =>
     listed.find(
@@ -59,7 +58,7 @@ const seriesRepeat = async (page: Page) => {
   const first = listed.find(
     (candidate) =>
       Date.parse(candidate.start) > Date.now() + 10 * 60_000 &&
-      !recorded.has(candidate.id) &&
+      free(candidate) &&
       laterOf(candidate) !== undefined,
   );
   const repeat = first === undefined ? undefined : laterOf(first);
@@ -190,7 +189,7 @@ test.describe("desktop 1440 × 900", () => {
 
   test("the timeline grid loads without shifting and is the only scroller", async ({ page }) => {
     await prepare(page);
-    await expectNoShiftOnLoad(page, "/guide");
+    await expectNoShiftOnLoad(page, "/guide", { ignore: [guideCanvas] });
     await expect(roving(page)).toHaveCount(1);
     await expectNoHorizontalOverflow(page);
     await expectOneScroller(page);

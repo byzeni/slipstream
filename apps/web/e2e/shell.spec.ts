@@ -6,6 +6,7 @@ import {
   expectOverlaysFit,
   smallTargets,
 } from "./support/layout.ts";
+import { guideCanvas } from "./support/guide.ts";
 import { api, requireServer, seed, settle, signIn } from "./support/session.ts";
 
 /*
@@ -26,7 +27,7 @@ test.describe("desktop 1440 × 900", () => {
   }) => {
     await signIn(page);
     for (const route of routes) {
-      await expectNoShiftOnLoad(page, route);
+      await expectNoShiftOnLoad(page, route, { ignore: [guideCanvas] });
       await expectNoHorizontalOverflow(page);
       await expect(page.locator(".shell-navtabs")).toBeVisible();
       await expect(page.locator(".shell-rail")).toBeHidden();

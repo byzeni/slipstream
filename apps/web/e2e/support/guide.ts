@@ -6,6 +6,13 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
+ * What the timeline scrolls: for `ignore` when the guide loads. Its size is the guide's (a row per
+ * channel, as wide as its days), which a first visit only knows once the answers are in; it grows
+ * below and beside what is in view. That nothing in view moves is `layout-shift.spec.ts`'s to say.
+ */
+export const guideCanvas = "#guide-grid > *";
+
+/**
  * Scrolls the timeline to a programme and returns its cell once drawn. Where it lies comes from
  * the cells already drawn (their start, `data-start`, and their left edge give the pixels per
  * minute); a sweep of the grid is the fallback.

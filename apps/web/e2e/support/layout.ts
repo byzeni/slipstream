@@ -189,6 +189,9 @@ export const imagesLoaded = async (page: Page): Promise<void> => {
  */
 export const settledForMeasure = async (page: Page, scope = "main"): Promise<void> => {
   await page.waitForSelector(`${scope} > *`, { state: "attached" });
+  // `body` has its root before React mounts, when nothing is in flight or loading yet either:
+  // the route itself must be there, or its skeleton is measured as the settled page.
+  await page.waitForSelector("main > *", { state: "attached" });
   await querySettled(page);
   await fontsLoaded(page);
   await imagesLoaded(page);

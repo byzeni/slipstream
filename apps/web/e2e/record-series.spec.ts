@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { afterPaint, recordLayoutShifts, takeLayoutShifts } from "./support/layout.ts";
-import { api, requireServer, seed, settle } from "./support/session.ts";
+import { api, requireServer, seed, settle, unrecorded } from "./support/session.ts";
 import { revealCell } from "./support/guide.ts";
 
 /*
@@ -91,16 +91,14 @@ test.describe("desktop 1440 × 900", () => {
   test("Record every from the programme sheet", async ({ page }) => {
     await seed(page);
     const f1 = await channel(page, "Sportkanal F1 HD");
-    const recorded = new Set(
-      (await api(page).get<Entry[]>("/api/recordings")).map((entry) => entry.programmeId),
-    );
+    const free = await unrecorded(page);
     // A live session the seeded "F1 live sessions" rule leaves alone (Vorberichte, Nachberichte).
     const session = (await guide(page, 72)).find(
       (programme) =>
         programme.channelId === f1.id &&
         programme.title.startsWith("Live F1:") &&
         Date.parse(programme.start) > Date.now() + 10 * 60_000 &&
-        !recorded.has(programme.id),
+        free(programme),
     );
     if (session === undefined) throw new Error("no Live F1 session nobody records");
     try {
@@ -144,15 +142,13 @@ test.describe("desktop 1440 × 900", () => {
     // there. The news channel's "Nachrichten" and "Nachrichten am Abend" group by title and date
     // in two places: Record every “Nachrichten” gets the offer.
     const news = await channel(page, "Nachrichten 24");
-    const recorded = new Set(
-      (await api(page).get<Entry[]>("/api/recordings")).map((entry) => entry.programmeId),
-    );
+    const free = await unrecorded(page);
     const bulletin = (await guide(page, 24)).find(
       (programme) =>
         programme.channelId === news.id &&
         programme.title === "Nachrichten" &&
         Date.parse(programme.start) > Date.now() + 10 * 60_000 &&
-        !recorded.has(programme.id),
+        free(programme),
     );
     if (bulletin === undefined) throw new Error("no Nachrichten bulletin nobody records");
     try {
@@ -202,14 +198,12 @@ test.describe("desktop 1440 × 900", () => {
     const listed = (await guide(page, 7 * 24)).filter(
       (programme) => programme.channelId === series.id && programme.episode !== undefined,
     );
-    const recorded = new Set(
-      (await api(page).get<Entry[]>("/api/recordings")).map((entry) => entry.programmeId),
-    );
+    const free = await unrecorded(page);
     // The earliest future episode that airs again later: Record series on the first airing.
     const first = listed.find(
       (candidate) =>
         Date.parse(candidate.start) > Date.now() + 10 * 60_000 &&
-        !recorded.has(candidate.id) &&
+        free(candidate) &&
         listed.some(
           (later) =>
             later.id !== candidate.id &&

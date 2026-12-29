@@ -101,6 +101,34 @@ interface Listed extends Running {
   readonly state: string;
 }
 
+/** A guide programme, as far as recording it goes. */
+interface Airing {
+  readonly id: string;
+  readonly channelId: string;
+  readonly start: string;
+  readonly end: string;
+}
+
+/**
+ * Whether nobody records a programme yet: no recording of it, and none by time (they name no
+ * programme) on its channel while it airs, for which the sheet offers no new recording either.
+ */
+export const unrecorded = async (page: Page): Promise<(programme: Airing) => boolean> => {
+  const recordings =
+    await api(page).get<(Omit<Airing, "id"> & { readonly programmeId?: string })[]>(
+      "/api/recordings",
+    );
+  return (programme) =>
+    !recordings.some(
+      (entry) =>
+        entry.programmeId === programme.id ||
+        (entry.programmeId === undefined &&
+          entry.channelId === programme.channelId &&
+          Date.parse(entry.start) < Date.parse(programme.end) &&
+          Date.parse(entry.end) > Date.parse(programme.start)),
+    );
+};
+
 /**
  * Starts a manual range recording on `channelId` from now for `minutes`: a recording that is
  * running whatever the guide has on air, so no journey depends on the schedule.
