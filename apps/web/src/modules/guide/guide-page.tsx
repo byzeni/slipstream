@@ -32,6 +32,8 @@ import { DaySwitcher, FilterMenu } from "./guide-menus.tsx";
 import { categoryLabel } from "./labels.ts";
 import {
   channelColumnWidth,
+  longestNumber,
+  numberWidth,
   gridWindow,
   guideCategories,
   visibleChannels,
@@ -170,6 +172,14 @@ export function GuidePage({
   const listedCount = channelsPending || listed.length === 0 ? undefined : listed.length;
   // The channel count of the previous visit, so the skeleton draws exactly that many rows.
   const expectedRows = useRememberedCount("guide-rows", listedCount, defaultRows, maxGuideRows);
+  // Remembered too, so the skeleton's channel column is as wide as the one that follows.
+  const numberRoom = numberWidth(
+    useRememberedCount(
+      "guide-number",
+      listedCount === undefined ? undefined : longestNumber(listed),
+      0,
+    ),
+  );
   const shown = useMemo(
     () => placeholderList(channelsPending ? undefined : listed, expectedRows, placeholderChannel),
     [channelsPending, listed, expectedRows],
@@ -309,7 +319,8 @@ export function GuidePage({
           onVisibleDay={onVisibleDay}
           now={now}
           ppm={ppm}
-          channelWidth={channelColumnWidth(desktop, short)}
+          channelWidth={channelColumnWidth(desktop, short, numberRoom)}
+          numberWidth={numberRoom}
           compact={narrowChannelColumn(desktop, short)}
           category={category}
           initialTime={onToday ? now : timeOnDay(day, 19, 0)}
@@ -325,6 +336,7 @@ export function GuidePage({
         now={now}
         marks={marks}
         category={category}
+        numberWidth={numberRoom}
         onOpen={open}
         onWatch={watch}
       />

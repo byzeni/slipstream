@@ -11,6 +11,8 @@ import {
 } from "@slipstream/domain";
 import {
   channelColumnWidth,
+  longestNumber,
+  numberWidth,
   dayKey,
   dayOf,
   firstClearTick,
@@ -249,6 +251,12 @@ describe("grid geometry", () => {
     expect(channelColumnWidth(true, false)).toBe(208);
     expect(channelColumnWidth(false, false)).toBe(96);
     expect(channelColumnWidth(true, true)).toBe(96);
+    // Two digits fit; a broadcast number widens the column by just what it needs.
+    expect(numberWidth(longestNumber([{ number: 7 }, { number: 12 }, {}]))).toBe(16);
+    const broadcast = numberWidth(longestNumber([{ number: 7 }, { number: 2, subNumber: 1 }]));
+    expect(broadcast).toBe(24);
+    expect(channelColumnWidth(true, false, broadcast)).toBe(216);
+    expect(channelColumnWidth(false, false, broadcast)).toBe(104);
     expect(narrowChannelColumn(true, false)).toBe(false);
     expect(narrowChannelColumn(false, false)).toBe(true);
     expect(windowWidth(window, 5)).toBe(240 * 5);

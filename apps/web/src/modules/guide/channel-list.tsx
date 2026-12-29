@@ -8,6 +8,7 @@ import {
   type GuideEntry,
   type ProgrammeMark,
 } from "@slipstream/domain";
+import type { CSSProperties } from "react";
 import { formatClock, formatTimeRange } from "~/i18n/formats.ts";
 import { m } from "@slipstream/i18n";
 import { ChannelLogo } from "~/ui/artwork/artwork.tsx";
@@ -41,6 +42,7 @@ export function ChannelList({
   now,
   marks,
   category,
+  numberWidth,
   onOpen,
   onWatch,
 }: {
@@ -52,6 +54,8 @@ export function ChannelList({
   now: number;
   marks: ReadonlyMap<string, ProgrammeMark>;
   category: GuideCategory;
+  /** The part of the channel column its number takes, px. */
+  numberWidth: number;
   onOpen: (programme: GuideEntry) => void;
   /** Opens the watch choice of a recording that is running. */
   onWatch: (recording: string) => void;
@@ -59,6 +63,7 @@ export function ChannelList({
   return (
     <div
       className="grid overflow-hidden rounded-lg bg-surface shadow-card ring-1 ring-line ring-inset"
+      style={{ "--num-w": `${numberWidth}px` } as CSSProperties}
       role="list"
       aria-label={isNow ? m.guide_on_now() : m.guide_on_at({ time: new Date(at) })}
     >
@@ -82,7 +87,7 @@ export function ChannelList({
 }
 
 const rowGrid =
-  "grid min-h-[76px] grid-cols-[52px_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-line p-3 last:border-b-0 md:grid-cols-[168px_minmax(0,1fr)_auto_minmax(0,.8fr)] md:items-center md:gap-4 md:px-4 lg:grid-cols-[196px_minmax(0,1.4fr)_auto_minmax(0,1fr)]";
+  "grid min-h-[76px] grid-cols-[52px_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 border-b border-line p-3 last:border-b-0 md:grid-cols-[calc(152px+var(--num-w))_minmax(0,1fr)_auto_minmax(0,.8fr)] md:items-center md:gap-4 md:px-4 lg:grid-cols-[calc(180px+var(--num-w))_minmax(0,1.4fr)_auto_minmax(0,1fr)]";
 
 const slotButton =
   "-mx-2 -my-1.5 grid min-w-0 content-center gap-1 rounded-[10px] px-2 py-1.5 text-left transition-colors duration-(--t-fast) hover:bg-hover coarse:min-h-11";
@@ -126,7 +131,10 @@ function ChannelRow({
       aria-label={m.guide_watch_channel_live({ channel: channel.name })}
       className="row-span-2 flex min-w-0 flex-col items-center gap-1 text-[14px] font-semibold coarse:min-h-11 md:row-span-1 md:flex-row md:gap-3"
     >
-      <Sk className="hidden w-8 flex-none text-[12px] text-fg-3 tabular-nums md:block" chars={1}>
+      <Sk
+        className="hidden w-(--num-w) flex-none text-[12px] text-fg-3 tabular-nums md:block"
+        chars={1}
+      >
         {channelNumberLabel(channel)}
       </Sk>
       <ChannelLogo
