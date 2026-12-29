@@ -215,6 +215,25 @@ describe("RecordingRemoved", () => {
     expect(client.getQueryState(queryKeys.recordings)?.isInvalidated).toBe(true);
     client.clear();
   });
+
+  it("stays away when an older reload answers after the event", async () => {
+    if (removed === undefined) return;
+    const update = cacheUpdateFor(removed, false);
+    if (update === undefined) return;
+    const client = new QueryClient();
+    const entries = [{ id: "r1" }, { id: "r2" }];
+    client.setQueryData(queryKeys.recordings, entries);
+    const { promise, resolve } = Promise.withResolvers<typeof entries>();
+    const reload = client
+      .fetchQuery({ queryKey: queryKeys.recordings, queryFn: () => promise })
+      .catch(() => undefined);
+    applyCacheUpdate(client, update);
+    resolve(entries);
+    await reload;
+    await promise;
+    expect(client.getQueryData(queryKeys.recordings)).toEqual([{ id: "r2" }]);
+    client.clear();
+  });
 });
 
 describe("CaptureChanged", () => {

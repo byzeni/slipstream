@@ -1,8 +1,25 @@
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { RecordingEntry, ServerEvent } from "@slipstream/api";
-import type { SourceView } from "@slipstream/domain";
+import type { RecordingId, SourceView } from "@slipstream/domain";
 import { type Change, invalidateFor } from "./invalidation.ts";
 import { keys } from "./queries.ts";
+
+/**
+ * Patches a cached read, and stops a reload of it that is under way: the server may have answered
+ * that one before the change, and its late answer would undo the patch. The reload that follows
+ * every patch brings the rest. A first load has nothing to undo and goes on.
+ */
+const patchCached = <A>(client: QueryClient, queryKey: QueryKey, patch: (cached: A) => A): void => {
+  if (client.getQueryData<A>(queryKey) === undefined) return;
+  void client.cancelQueries({ queryKey, exact: true });
+  client.setQueryData<A>(queryKey, (cached) => (cached === undefined ? cached : patch(cached)));
+};
+
+/** Drops a recording from the cached list. */
+const dropRecording = (client: QueryClient, id: RecordingId): void =>
+  patchCached<readonly RecordingEntry[]>(client, keys.recordingList, (list) =>
+    list.filter((entry) => entry.id !== id),
+  );
 
 /**
  * Applies one live event to the cache. What the event fully describes (a recording's state, a
@@ -20,30 +37,34 @@ export const applyServerEvent = (
     case "Connected":
       return;
     case "RecordingChanged": {
-      const patch = (entry: RecordingEntry): RecordingEntry =>
-        entry.id === event.recordingId ? { ...entry, state: event.state } : entry;
-      client.setQueryData<readonly RecordingEntry[]>(keys.recordingList, (list) =>
-        list?.map(patch),
-      );
-      client.setQueryData<RecordingEntry>(keys.recording(event.recordingId), (entry) =>
-        entry ? patch(entry) : entry,
-      );
+      const { recordingId, state } = event;
+      const outdated = (entry: RecordingEntry | undefined) =>
+        entry?.id === recordingId && entry.state !== state;
+      // Only what shows another state: a new series recording announces dozens of recordings that
+      // are not listed yet, and must not stop the reload that brings them.
+      if (client.getQueryData<readonly RecordingEntry[]>(keys.recordingList)?.some(outdated)) {
+        patchCached<readonly RecordingEntry[]>(client, keys.recordingList, (list) =>
+          list.map((entry) => (outdated(entry) ? { ...entry, state } : entry)),
+        );
+      }
+      if (outdated(client.getQueryData<RecordingEntry>(keys.recording(recordingId)))) {
+        patchCached<RecordingEntry>(client, keys.recording(recordingId), (entry) => ({
+          ...entry,
+          state,
+        }));
+      }
       refetch("recording");
       return;
     }
     case "RecordingReplaced":
       // The damaged original is hidden now: drop it from the list at once.
-      client.setQueryData<readonly RecordingEntry[]>(keys.recordingList, (list) =>
-        list?.filter((entry) => entry.id !== event.replacedId),
-      );
+      dropRecording(client, event.replacedId);
       refetch("recordingReplaced");
       return;
     case "RecordingRemoved":
       // The row is gone: drop it from the list and forget its detail at once, so a co-owner's
       // open library or detail view loses it without waiting for a refetch.
-      client.setQueryData<readonly RecordingEntry[]>(keys.recordingList, (list) =>
-        list?.filter((entry) => entry.id !== event.recordingId),
-      );
+      dropRecording(client, event.recordingId);
       client.removeQueries({ queryKey: keys.recording(event.recordingId), exact: true });
       refetch("recordingRemoved");
       return;

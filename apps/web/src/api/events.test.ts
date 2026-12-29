@@ -21,6 +21,24 @@ const seeded = () => {
 const stale = (client: QueryClient, key: readonly unknown[]) =>
   client.getQueryState(key)?.isInvalidated ?? false;
 
+/** A reload of the list that is under way, and answers with what the server knew before. */
+const reloading = (client: QueryClient) => {
+  const { promise, resolve } = Promise.withResolvers<typeof data.recordings>();
+  const done = client
+    .fetchQuery({ queryKey: keys.recordingList, queryFn: () => promise, staleTime: 0 })
+    .catch(() => undefined);
+  return async () => {
+    resolve(data.recordings);
+    await done;
+    await promise;
+  };
+};
+const listed = (client: QueryClient) =>
+  client
+    .getQueryData<typeof data.recordings>(keys.recordingList)
+    ?.find((entry) => entry.id === race);
+const later = () => undefined;
+
 describe("applyServerEvent", () => {
   it("patches a recording's state at once and refetches what depends on it", () => {
     const client = seeded();
@@ -93,5 +111,33 @@ describe("applyServerEvent", () => {
     expect(stale(client, keys.guideWindow(0, 1))).toBe(true);
     expect(stale(client, keys.recordingList)).toBe(true);
     expect(stale(client, keys.sources)).toBe(false);
+  });
+
+  it("keeps a removed recording away when an older reload answers after the event", async () => {
+    const client = seeded();
+    const answer = reloading(client);
+    const ownerIds = [UserId.make("alex")] as const;
+    applyServerEvent(client, { _tag: "RecordingRemoved", recordingId: race, ownerIds }, later);
+    await answer();
+    expect(listed(client)).toBeUndefined();
+  });
+
+  it("keeps a recording's new state when an older reload answers after the event", async () => {
+    const client = seeded();
+    const answer = reloading(client);
+    const changed = { _tag: "RecordingChanged", recordingId: race, state: "completed" } as const;
+    applyServerEvent(client, changed, later);
+    await answer();
+    expect(listed(client)?.state).toBe("completed");
+  });
+
+  it("lets a reload finish when the event changes nothing in the list", async () => {
+    const client = seeded();
+    client.setQueryData(keys.recordingList, []);
+    const answer = reloading(client);
+    const changed = { _tag: "RecordingChanged", recordingId: race, state: "scheduled" } as const;
+    applyServerEvent(client, changed, later);
+    await answer();
+    expect(listed(client)).toBeDefined();
   });
 });

@@ -204,6 +204,12 @@ export const applyCacheUpdate = (client: QueryClient, update: CacheUpdate): read
     );
   const stale = recording ? [...update.invalidate, queryKeys.recordingsAll] : update.invalidate;
   if (removed !== undefined) {
+    // A reload under way may have been answered before the removal and would bring it back; the
+    // reload that follows replaces it. A first load has nothing to undo and goes on.
+    void client.cancelQueries({
+      queryKey: queryKeys.recordings,
+      predicate: (query) => query.state.data !== undefined,
+    });
     client.setQueriesData<readonly { readonly id: string }[]>(
       { queryKey: queryKeys.recordings },
       (list) => list?.filter((entry) => entry.id !== removed),
