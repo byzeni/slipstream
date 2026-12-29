@@ -5,7 +5,7 @@
  */
 import { assert, describe, it } from "@effect/vitest";
 import { MINUTE, RecordingId } from "@slipstream/domain";
-import { Effect, Exit, Scope } from "effect";
+import { Clock, Effect, Exit, Scope } from "effect";
 import { CaptureManager, type ConsumerKind } from "../src/capture-manager.ts";
 import { DiskGuard } from "../src/disk-guard.ts";
 import { SegmentRepo } from "../src/ports.ts";
@@ -94,6 +94,30 @@ describe("live TV that waits", () => {
           { channelId: skyF1, fromMs: T0, toMs: T0 + 15 * MINUTE },
         ]);
       }).pipe(Effect.provide(layer));
+    }),
+  );
+
+  it.effect("stops the channel although the timer woke before the clock got there", () =>
+    Effect.gen(function* () {
+      // The system clock is set back a little while the channel lingers; timers do not notice.
+      let behindMs = 0;
+      const clock = yield* Clock.Clock;
+      const corrected: Clock.Clock = Object.create(clock, {
+        currentTimeMillisUnsafe: { value: () => clock.currentTimeMillisUnsafe() - behindMs },
+        currentTimeMillis: { value: Effect.map(clock.currentTimeMillis, (now) => now - behindMs) },
+      });
+      yield* Effect.gen(function* () {
+        const { harness, layer } = yield* makeHarness({ liveKeep: keep });
+        yield* Effect.gen(function* () {
+          const viewer = yield* lease(skyF1, "sofa", "live");
+          yield* advance(5, 30);
+          yield* viewer.close;
+          behindMs = 2;
+          yield* advance(11, 30);
+          assert.strictEqual(harness.log.active.get(url(skyF1)), 0);
+          assert.isUndefined(yield* statusOf(skyF1));
+        }).pipe(Effect.provide(layer));
+      }).pipe(Effect.provideService(Clock.Clock, corrected));
     }),
   );
 

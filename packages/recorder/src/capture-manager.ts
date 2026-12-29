@@ -834,9 +834,19 @@ const makeCaptureManager = Effect.fnUntraced(function* (options: CaptureManagerO
       yield* shutDown(gone);
     });
 
-  /** Lets the session linger until its deadline, then stops it (unless someone joined). */
-  const linger = (session: Session, untilMs: number, now: number) =>
-    Effect.sleep(Math.max(0, untilMs - now)).pipe(
+  /**
+   * Lets the session linger until its deadline, then stops it (unless someone joined). A timer may
+   * wake a moment before the clock reads the deadline (or the clock was set back): nothing else
+   * would stop the channel then, so it waits for the rest.
+   */
+  const linger = (session: Session, untilMs: number) =>
+    Effect.gen(function* () {
+      while (true) {
+        const left = untilMs - (yield* Clock.currentTimeMillis);
+        if (left <= 0) return;
+        yield* Effect.sleep(left);
+      }
+    }).pipe(
       Effect.andThen(endLinger(session)),
       // The session's own scope closes when it stops, so the wait lives with the manager.
       Effect.forkIn(managerScope),
@@ -872,7 +882,7 @@ const makeCaptureManager = Effect.fnUntraced(function* (options: CaptureManagerO
         ),
       );
       if (outcome.lingering !== undefined) {
-        yield* linger(outcome.lingering.session, outcome.lingering.untilMs, now);
+        yield* linger(outcome.lingering.session, outcome.lingering.untilMs);
       }
       if (outcome.gone !== undefined) yield* shutDown([outcome.gone]);
     });
