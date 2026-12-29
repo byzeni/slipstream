@@ -1,5 +1,5 @@
 import type { RecordingEntry } from "@slipstream/api";
-import { watchChoiceFor } from "@slipstream/domain";
+import { type Padding, watchChoiceFor } from "@slipstream/domain";
 import { m } from "@slipstream/i18n";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
@@ -49,7 +49,8 @@ export const playRows = (entry: RecordingEntry, now: number): readonly PlayRow[]
 };
 
 /**
- * What can be done to a recording from its sheet or its page: play it, protect it, delete it.
+ * What can be done to a recording from its sheet or its page: play it, protect it, delete it, and
+ * while it is scheduled take it off the schedule or give it other extra time.
  * `onLeave` runs before playback opens and after a delete, so a sheet can close or a page go
  * back; a toast says what happened.
  */
@@ -63,8 +64,24 @@ export const useRecordingActions = (entry: RecordingEntry, onLeave: () => void) 
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.recordingsAll }),
       queryClient.invalidateQueries({ queryKey: queryKeys.continueWatching }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.conflictsAll }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.recordOptionsAll }),
     ]);
   const failedToast = () => toast({ text: m.library_action_failed() });
+  /** Deletes the recording, leaves (by `leave`) and says so. */
+  const takeOut = (done: string, leave: () => void) => {
+    if (busy) return;
+    setBusy(true);
+    runAction(apiActions.deleteRecording(entry.id))
+      .then(() => {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        leave();
+        toast({ text: done });
+        return refresh();
+      })
+      .catch(failedToast)
+      .finally(() => setBusy(false));
+  };
   return {
     busy,
     play: (target: PlayTarget) => {
@@ -84,14 +101,16 @@ export const useRecordingActions = (entry: RecordingEntry, onLeave: () => void) 
         .catch(failedToast)
         .finally(() => setBusy(false));
     },
-    remove: () => {
+    remove: () => takeOut(m.library_deleted({ title: entry.title }), onLeave),
+    /** "Don't record": a scheduled recording comes off the schedule. */
+    skip: (leave = onLeave) => takeOut(m.guide_skipped({ title: entry.title }), leave),
+    saveExtraTime: (padding: Padding) => {
       if (busy) return;
       setBusy(true);
-      runAction(apiActions.deleteRecording(entry.id))
+      runAction(apiActions.updateRecording(entry.id, { padding }))
         .then(() => {
-          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           onLeave();
-          toast({ text: m.library_deleted({ title: entry.title }) });
+          toast({ text: m.record_done_extra_time() });
           return refresh();
         })
         .catch(failedToast)

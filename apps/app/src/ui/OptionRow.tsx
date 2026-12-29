@@ -17,6 +17,7 @@ export const OptionRow = ({
   preferredFocus = false,
   onPress,
   onFocus,
+  onBlur,
   children,
 }: {
   readonly icon?: IconName | undefined;
@@ -26,6 +27,7 @@ export const OptionRow = ({
   readonly preferredFocus?: boolean;
   readonly onPress?: (() => void) | undefined;
   readonly onFocus?: (() => void) | undefined;
+  readonly onBlur?: (() => void) | undefined;
   readonly children?: ReactNode;
 }) => {
   const { colors, em, fonts, isTV, radii } = useTheme();
@@ -40,7 +42,10 @@ export const OptionRow = ({
         setFocused(true);
         onFocus?.();
       }}
-      onBlur={() => setFocused(false)}
+      onBlur={() => {
+        setFocused(false);
+        onBlur?.();
+      }}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
       hasTVPreferredFocus={preferredFocus}

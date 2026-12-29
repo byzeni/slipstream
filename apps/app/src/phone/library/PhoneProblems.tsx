@@ -62,6 +62,7 @@ export const PhoneProblems = () => {
               card={libraryCard(item.entry, library.names, labels)}
               title={item.title}
               meta={item.kind === "problem" ? item.text : undefined}
+              metaLines={item.kind === "problem" ? 3 : 1}
               onPress={() => router.push(recordingHref(item.entry.id))}
             />
             {item.kind === "problem" ? (

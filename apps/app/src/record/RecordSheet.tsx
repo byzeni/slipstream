@@ -13,7 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Effect } from "effect";
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { Pressable, Text, useTVEventHandler, View, type TVRemoteEvent } from "react-native";
+import { Text, View } from "react-native";
 import type { Api } from "../api/client.ts";
 import { queryKeys } from "../api/keys.ts";
 import { apiActions } from "../api/queries.ts";
@@ -24,14 +24,14 @@ import { choiceTarget, pickTarget } from "../player/watch-choice.ts";
 import { useRemind } from "../session/remind-context.ts";
 import { useSession } from "../session/session-context.ts";
 import { useTheme } from "../theme/theme.ts";
-import { Icon, type IconName } from "../ui/Icon.tsx";
+import { Icon } from "../ui/Icon.tsx";
 import { TOAST_ACTION_MILLIS, useToast } from "../ui/toast.ts";
 import { useNow } from "../ui/use-now.ts";
-import { readPress } from "../tv/guide/remote.ts";
 import { OptionRow } from "../ui/OptionRow.tsx";
 import { WatchChoiceSheet } from "../player/WatchChoiceSheet.tsx";
 import { Sheet } from "../ui/Sheet.tsx";
 import { Bone, Skeleton } from "../ui/Skeleton.tsx";
+import { ExtraTimeRows } from "./ExtraTimeRows.tsx";
 import { type OfferStep, offerAfterCreate, offerStepActions, seriesUndo } from "./offer-step.ts";
 import {
   recordOnceRequest,
@@ -39,84 +39,10 @@ import {
   repeatStatus,
   sheetPlan,
   sheetProgramme,
-  stepPadding,
-  type PaddingSide,
   type SheetPlan,
   type SheetProgramme,
 } from "./record-options.ts";
 import { useCloseTimer } from "./use-close-timer.ts";
-
-/** One arrow of a stepper; on phone a touch target of its own, on TV only a glyph. */
-const StepArrow = ({
-  icon,
-  label,
-  color,
-  onPress,
-}: {
-  readonly icon: IconName;
-  readonly label: string;
-  readonly color: string;
-  readonly onPress: (() => void) | undefined;
-}) => {
-  const { em } = useTheme();
-  if (onPress === undefined) return <Icon name={icon} size={em} color={color} />;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={0.6 * em}
-      onPress={onPress}
-      style={{ padding: 0.3 * em }}
-    >
-      <Icon name={icon} size={1.2 * em} color={color} />
-    </Pressable>
-  );
-};
-
-/**
- * A padding stepper value: "◀ 2 min ▶". On TV left and right move it and the arrows light up
- * while its row has focus; on phone the arrows are buttons.
- */
-const Stepper = ({
-  minutes,
-  active,
-  onStep,
-}: {
-  readonly minutes: number;
-  readonly active: boolean;
-  /** Phone only: the arrows' presses. */
-  readonly onStep: ((direction: 1 | -1) => void) | undefined;
-}) => {
-  const { colors, em, fonts } = useTheme();
-  const color = active ? colors.onBrand : colors.fg2;
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 0.4 * em }}>
-      <StepArrow
-        icon="back"
-        label={m.record_padding_less()}
-        color={color}
-        onPress={onStep === undefined ? undefined : () => onStep(-1)}
-      />
-      <Text
-        style={{
-          fontFamily: fonts.fMonoSemiBold,
-          fontSize: 1.05 * em,
-          color,
-          minWidth: 4.5 * em,
-          textAlign: "center",
-        }}
-      >
-        {formatters().duration(minutes * 60)}
-      </Text>
-      <StepArrow
-        icon="fwd"
-        label={m.record_padding_more()}
-        color={color}
-        onPress={onStep === undefined ? undefined : () => onStep(1)}
-      />
-    </View>
-  );
-};
 
 /** The status line under the options for the sheet's state, in plain words. */
 const stateText = (
@@ -227,7 +153,6 @@ export const RecordSheet = ({
   const channels = useQuery(queries.channels());
   // Undefined until the person changes it: then the server's value stays in charge.
   const [chosen, setChosen] = useState<Padding | undefined>(undefined);
-  const [side, setSide] = useState<PaddingSide | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | undefined>(undefined);
   // The collection offer after "Record series", when the server has one.
@@ -259,20 +184,6 @@ export const RecordSheet = ({
     plan?.state.kind === "scheduled" &&
     chosen !== undefined &&
     !paddingEquals(chosen, plan.padding);
-
-  /** Moves one stepper, starting from the value shown the first time. */
-  const step = (which: PaddingSide, direction: 1 | -1) => {
-    if (padding !== undefined) setChosen(stepPadding(padding, which, direction));
-  };
-
-  // Left and right change the focused stepper; native focus stays on its row.
-  const onRemote = (event: TVRemoteEvent) => {
-    const press = readPress(event);
-    if (side === undefined || press?.phase !== "down") return;
-    if (press.key === "left") step(side, -1);
-    if (press.key === "right") step(side, 1);
-  };
-  useTVEventHandler(onRemote);
 
   /** Marks everything a write changes as stale. */
   const refresh = () =>
@@ -401,7 +312,6 @@ export const RecordSheet = ({
 
   const f = formatters();
   const start = new Date(sheet.start);
-  const leaveStepper = () => setSide(undefined);
   const statusLine =
     message ??
     (options.isPending
@@ -505,7 +415,6 @@ export const RecordSheet = ({
                 icon="play"
                 title={repeatText(already, (id) => channelNames.get(id))}
                 hint={m.guide_play_it()}
-                onFocus={leaveStepper}
                 onPress={() => {
                   if (already.recordingId !== undefined) play(already.recordingId, "resume");
                 }}
@@ -537,7 +446,6 @@ export const RecordSheet = ({
                 icon="recone"
                 title={m.record_this()}
                 preferredFocus={first === "record"}
-                onFocus={leaveStepper}
                 onPress={() =>
                   act(
                     apiActions.recordProgramme(recordOnceRequest(sheet, chosen, plan.collectionId)),
@@ -551,7 +459,6 @@ export const RecordSheet = ({
                 icon="recone"
                 title={m.guide_record_anyway()}
                 preferredFocus={first === "anyway"}
-                onFocus={leaveStepper}
                 onPress={() =>
                   // A one-off owned by the viewer, no series recording behind it.
                   act(
@@ -569,7 +476,6 @@ export const RecordSheet = ({
                     ? m.record_series()
                     : m.record_every({ title: every.name })
                 }
-                onFocus={leaveStepper}
                 onPress={() =>
                   // A series recording keeps its own extra time, so it takes the value the
                   // steppers show; it leaves out episodes the viewer already has.
@@ -589,7 +495,6 @@ export const RecordSheet = ({
                 title={m.guide_skip_this()}
                 hint={m.status_scheduled_at({ start })}
                 preferredFocus={first === "skip"}
-                onFocus={leaveStepper}
                 onPress={() =>
                   act(
                     apiActions.deleteRecording(recordingId),
@@ -599,39 +504,13 @@ export const RecordSheet = ({
               />
             ) : null}
             {offers.includes("extraTime") && padding !== undefined ? (
-              <>
-                <OptionRow
-                  icon="clock"
-                  title={m.padding_before()}
-                  onFocus={() => setSide("beforeMinutes")}
-                  onPress={() => step("beforeMinutes", 1)}
-                >
-                  <Stepper
-                    minutes={padding.beforeMinutes}
-                    active={side === "beforeMinutes"}
-                    onStep={isTV ? undefined : (direction) => step("beforeMinutes", direction)}
-                  />
-                </OptionRow>
-                <OptionRow
-                  icon="clock"
-                  title={m.padding_after()}
-                  onFocus={() => setSide("afterMinutes")}
-                  onPress={() => step("afterMinutes", 1)}
-                >
-                  <Stepper
-                    minutes={padding.afterMinutes}
-                    active={side === "afterMinutes"}
-                    onStep={isTV ? undefined : (direction) => step("afterMinutes", direction)}
-                  />
-                </OptionRow>
-              </>
+              <ExtraTimeRows padding={padding} onChange={setChosen} />
             ) : null}
             {extraTimeChanged && recordingId !== undefined && chosen !== undefined ? (
               <OptionRow
                 icon="clock"
                 title={m.action_save()}
                 hint={m.padding_value(chosen)}
-                onFocus={leaveStepper}
                 onPress={() =>
                   act(
                     apiActions.updateRecording(recordingId, { padding: chosen }),
@@ -645,7 +524,6 @@ export const RecordSheet = ({
                 icon="bell"
                 title={m.record_remind()}
                 preferredFocus={first === "remind"}
-                onFocus={leaveStepper}
                 onPress={() => {
                   remind({
                     programmeId: programme.id,

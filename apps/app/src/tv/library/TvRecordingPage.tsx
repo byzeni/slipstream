@@ -7,6 +7,7 @@ import { BackHandler, StyleSheet, Text, View } from "react-native";
 import { problemLine } from "../../data/recording-text.ts";
 import { useRecordings } from "../../recordings/use-recordings.ts";
 import { useMarkWatched } from "../../recordings/use-mark-watched.ts";
+import { RecordingSheet } from "../../recordings/RecordingSheet.tsx";
 import { playRows, useRecordingActions } from "../../recordings/use-recording-actions.ts";
 import { useTheme } from "../../theme/theme.ts";
 import { CaptureTimeline } from "../../ui/CaptureTimeline.tsx";
@@ -32,6 +33,7 @@ const PROTECT_KEY = "protect";
  */
 const markKey = (index: number) => `mark-${index}`;
 const DELETE_KEY = "delete";
+const OPTIONS_KEY = "options";
 const PLACE_KEY = "place";
 
 /** The page's frame: the backdrop, the rail, and the column the content sits in. */
@@ -108,6 +110,7 @@ const Detail = ({
   const openPlace = useOpenPlace();
   const now = useNow(30_000);
   const [confirming, setConfirming] = useState(false);
+  const [options, setOptions] = useState(false);
   // Leaving runs before playback opens (the page stays under the player) and after a delete
   // (only asked from the question): then the page goes back.
   const { play, protect, remove } = useRecordingActions(entry, () => {
@@ -115,21 +118,25 @@ const Detail = ({
   });
   const rows = playRows(entry, now);
   const marking = useMarkWatched([entry], false);
+  // Nothing to keep, mark or delete yet: whether and how it records.
+  const scheduled = entry.state === "scheduled";
+  const markRows = scheduled ? [] : marking.rows;
   const problem = problemLine(entry, all, now);
   // Nothing was captured: there is nothing to keep (one protected before can still be let go).
-  const protectable = entry.protected || problem?.failed !== true;
+  const protectable = !scheduled && (entry.protected || problem?.failed !== true);
+  const lastKey = scheduled ? OPTIONS_KEY : DELETE_KEY;
   // Focus starts on the first way to watch; back from the player, the show or the question it
   // returns to the button pressed (Delete… after Cancel).
   const { target, opening, focus } = useReturnFocus({
     keys: [
       ...rows.map((row) => row.key),
       ...(protectable ? [PROTECT_KEY] : []),
-      ...marking.rows.map((_, index) => markKey(index)),
-      DELETE_KEY,
+      ...markRows.map((_, index) => markKey(index)),
+      lastKey,
       ...(place === undefined ? [] : [PLACE_KEY]),
     ],
-    first: rows[0]?.key ?? (protectable ? PROTECT_KEY : DELETE_KEY),
-    covered: confirming,
+    first: rows[0]?.key ?? (protectable ? PROTECT_KEY : lastKey),
+    covered: confirming || options,
   });
   const running = entry.state === "recording";
   const { marks, watched } = captureMarks(entry, now);
@@ -305,7 +312,7 @@ const Detail = ({
               onPress={protect}
             />
           ) : null}
-          {marking.rows.map((row, index) => (
+          {markRows.map((row, index) => (
             <FocusButton
               key={markKey(index)}
               label={row.title}
@@ -320,17 +327,29 @@ const Detail = ({
               }}
             />
           ))}
-          <FocusButton
-            label={m.library_delete_ask()}
-            icon="delete"
-            size={1.2}
-            variant="ghost"
-            preferredFocus={target === DELETE_KEY}
-            onPress={() => {
-              opening(DELETE_KEY);
-              setConfirming(true);
-            }}
-          />
+          {scheduled ? (
+            <FocusButton
+              label={m.home_recording_options()}
+              size={1.2}
+              preferredFocus={target === OPTIONS_KEY}
+              onPress={() => {
+                opening(OPTIONS_KEY);
+                setOptions(true);
+              }}
+            />
+          ) : (
+            <FocusButton
+              label={m.library_delete_ask()}
+              icon="delete"
+              size={1.2}
+              variant="ghost"
+              preferredFocus={target === DELETE_KEY}
+              onPress={() => {
+                opening(DELETE_KEY);
+                setConfirming(true);
+              }}
+            />
+          )}
           {place === undefined ? null : (
             <FocusButton
               label={place.name}
@@ -346,6 +365,15 @@ const Detail = ({
           )}
         </View>
       )}
+      {options ? (
+        <RecordingSheet
+          entry={entry}
+          entries={all}
+          channelName={channelName}
+          onClose={() => setOptions(false)}
+          onSkipped={back}
+        />
+      ) : null}
     </Frame>
   );
 };
@@ -354,7 +382,8 @@ const Detail = ({
  * A recording's page on TV (Infuse, Plex; the web's recording page): its picture fills the
  * screen behind, the title large, one quiet line, the problem when it has one, how far it is
  * captured and watched, the description, then one row of buttons: the ways to watch (focus
- * starts on the first), Protect, Mark as watched or unwatched, Delete with a confirm step, and the show it belongs to (back
+ * starts on the first), Protect, Mark as watched or unwatched, Delete with a confirm step (while it is
+ * scheduled, its recording options instead), and the show it belongs to (back
  * to it, when the page was opened from there).
  */
 export const TvRecordingPage = ({ id }: { readonly id: string }) => {

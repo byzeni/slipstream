@@ -15,6 +15,7 @@ export const EntryRow = ({
   card,
   title,
   meta,
+  metaLines = 1,
   dim = false,
   onPress,
 }: {
@@ -24,6 +25,8 @@ export const EntryRow = ({
   readonly title?: string | undefined;
   /** The quiet line; time left (or the slot while recording) and the day when left out. */
   readonly meta?: string | undefined;
+  /** How many lines it may take: more where it is a sentence (why a recording failed). */
+  readonly metaLines?: number;
   readonly dim?: boolean;
   readonly onPress: () => void;
 }) => {
@@ -54,7 +57,7 @@ export const EntryRow = ({
         <View style={{ flexDirection: "row", alignItems: "center", gap: 0.5 * em }}>
           {card.running ? <Chip label={m.status_recording()} tone="rec" size={0.72} /> : null}
           <Text
-            numberOfLines={1}
+            numberOfLines={metaLines}
             style={{ flex: 1, fontFamily: fonts.fUi, fontSize: 0.82 * em, color: colors.fg3 }}
           >
             {meta ?? cardMeta(card)}
