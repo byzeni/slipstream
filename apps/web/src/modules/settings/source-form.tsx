@@ -123,6 +123,7 @@ export function SourceForm({
         <Field label={m.source_guide_from()}>
           <Segmented<GuideFrom>
             label={m.source_guide_from()}
+            className="max-w-full overflow-x-auto"
             value={draft.guideFrom ?? "device"}
             onChange={(guideFrom) => set({ guideFrom })}
             segments={[
