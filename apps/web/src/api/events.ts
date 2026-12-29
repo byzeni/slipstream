@@ -1,16 +1,21 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { RecordingEntry, ServerEvent } from "@slipstream/api";
 import type { SourceView } from "@slipstream/domain";
-import { invalidateFor } from "./invalidation.ts";
+import { type Change, invalidateFor } from "./invalidation.ts";
 import { keys } from "./queries.ts";
 
 /**
  * Applies one live event to the cache. What the event fully describes (a recording's state, a
  * source's health) is patched in place so badges change at once; everything the change reaches
- * is then refetched in the background, from the same table the writes use ({@link invalidateFor}).
+ * is then refetched in the background, from the same table the writes use ({@link invalidateFor}),
+ * by `refetch`: `useServerEvents` gathers a burst of events there and refetches once.
  * `Connected` carries no data: `useServerEvents` refetches after a gap when it arrives.
  */
-export const applyServerEvent = (client: QueryClient, event: ServerEvent): void => {
+export const applyServerEvent = (
+  client: QueryClient,
+  event: ServerEvent,
+  refetch: (change: Change) => void = (change) => void invalidateFor(client, change),
+): void => {
   switch (event._tag) {
     case "Connected":
       return;
@@ -23,7 +28,7 @@ export const applyServerEvent = (client: QueryClient, event: ServerEvent): void 
       client.setQueryData<RecordingEntry>(keys.recording(event.recordingId), (entry) =>
         entry ? patch(entry) : entry,
       );
-      void invalidateFor(client, "recording");
+      refetch("recording");
       return;
     }
     case "RecordingReplaced":
@@ -31,7 +36,7 @@ export const applyServerEvent = (client: QueryClient, event: ServerEvent): void 
       client.setQueryData<readonly RecordingEntry[]>(keys.recordingList, (list) =>
         list?.filter((entry) => entry.id !== event.replacedId),
       );
-      void invalidateFor(client, "recordingReplaced");
+      refetch("recordingReplaced");
       return;
     case "RecordingRemoved":
       // The row is gone: drop it from the list and forget its detail at once, so a co-owner's
@@ -40,10 +45,10 @@ export const applyServerEvent = (client: QueryClient, event: ServerEvent): void 
         list?.filter((entry) => entry.id !== event.recordingId),
       );
       client.removeQueries({ queryKey: keys.recording(event.recordingId), exact: true });
-      void invalidateFor(client, "recordingRemoved");
+      refetch("recordingRemoved");
       return;
     case "CaptureChanged":
-      void invalidateFor(client, "captures");
+      refetch("captures");
       return;
     case "SourceHealthChanged":
       client.setQueryData<readonly SourceView[]>(keys.sources, (list) =>
@@ -51,10 +56,10 @@ export const applyServerEvent = (client: QueryClient, event: ServerEvent): void 
           source.id === event.sourceId ? { ...source, health: event.health } : source,
         ),
       );
-      void invalidateFor(client, "sourceHealth");
+      refetch("sourceHealth");
       return;
     case "GuideRefreshed":
-      void invalidateFor(client, "guide");
+      refetch("guide");
       return;
   }
 };

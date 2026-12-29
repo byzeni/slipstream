@@ -184,12 +184,18 @@ export const cacheUpdateFor = (
   return invalidate.length === 0 ? undefined : { invalidate };
 };
 
+/** Marks queries stale, each once, so those on screen refetch. */
+export const refetchStale = (client: QueryClient, stale: readonly QueryKey[]): Promise<void> =>
+  Promise.all([...new Set(stale)].map((queryKey) => client.invalidateQueries({ queryKey }))).then(
+    () => undefined,
+  );
+
 /**
  * Applies a cache update: a removed recording leaves the library lists and its own entry at
- * once (so Home, the library and the guide stop offering it before the refetch answers), then
- * the stale queries refetch.
+ * once (so Home, the library and the guide stop offering it before the refetch answers). Returns
+ * the queries that are stale now, for {@link refetchStale}: the session gathers a burst of them.
  */
-export const applyCacheUpdate = (client: QueryClient, update: CacheUpdate): Promise<void> => {
+export const applyCacheUpdate = (client: QueryClient, update: CacheUpdate): readonly QueryKey[] => {
   const { removed, captureOn } = update;
   const recording =
     captureOn !== undefined &&
@@ -204,9 +210,7 @@ export const applyCacheUpdate = (client: QueryClient, update: CacheUpdate): Prom
     );
     client.removeQueries({ queryKey: queryKeys.recording(removed), exact: true });
   }
-  return Promise.all(stale.map((queryKey) => client.invalidateQueries({ queryKey }))).then(
-    () => undefined,
-  );
+  return stale;
 };
 
 /**

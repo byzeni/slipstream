@@ -2,6 +2,7 @@ export * from "./airing.ts";
 export * from "./app-version.ts";
 export * from "./artwork.ts";
 export * from "./audio-language.ts";
+export * from "./bursts.ts";
 export * from "./capture.ts";
 export * from "./category.ts";
 export * from "./channel-match.ts";

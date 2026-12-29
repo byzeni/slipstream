@@ -1,9 +1,10 @@
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type AvatarTone, RuleId, type UserId } from "@slipstream/domain";
+import { type AvatarTone, gatherBursts, RuleId, type UserId } from "@slipstream/domain";
 import { use, useEffect, useState } from "react";
 import { ApiContext, type ApiContextValue } from "./api-context.ts";
 import type { Api, EventsStatus } from "./client.ts";
 import { applyServerEvent } from "./events.ts";
+import { type Change, invalidateFor } from "./invalidation.ts";
 import { keys, type Queries } from "./queries.ts";
 import { shapes } from "./shape-cache.ts";
 
@@ -29,8 +30,9 @@ export function useServerEvents(): EventsStatus {
   const [status, setStatus] = useState<EventsStatus>("connecting");
   useEffect(() => {
     let interrupted = false;
-    return api.events(
-      (event) => applyServerEvent(client, event),
+    const changes = gatherBursts<Change>((burst) => void invalidateFor(client, ...burst));
+    const unfollow = api.events(
+      (event) => applyServerEvent(client, event, changes.add),
       (next) => {
         setStatus(next);
         if (next === "retrying") interrupted = true;
@@ -41,6 +43,10 @@ export function useServerEvents(): EventsStatus {
         }
       },
     );
+    return () => {
+      unfollow();
+      changes.stop();
+    };
   }, [api, client]);
   return status;
 }

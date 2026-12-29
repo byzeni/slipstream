@@ -1,4 +1,4 @@
-import { UserId } from "@slipstream/domain";
+import { gatherBursts, UserId } from "@slipstream/domain";
 import { useQueryClient } from "@tanstack/react-query";
 import { Effect, Fiber, Stream } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -6,7 +6,8 @@ import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { runAction } from "../api/actions.ts";
 import { Api, makeApiRuntime, type ApiRuntime, type Connection } from "../api/client.ts";
-import { applyCacheUpdate, liveCacheUpdates } from "../api/events.ts";
+import { applyCacheUpdate, liveCacheUpdates, refetchStale } from "../api/events.ts";
+import type { QueryKey } from "../api/keys.ts";
 import { announceReplaced } from "../api/replaced.ts";
 import { apiActions } from "../api/queries.ts";
 import type { UnauthorizedSignal } from "../api/query-client.ts";
@@ -140,7 +141,8 @@ export const SessionProvider = ({
     [switchTo],
   );
 
-  // Live updates: every server event updates the cached queries it affects, and a repeat that
+  // Live updates: every server event updates the cached queries it affects (a burst of events
+  // refetches them together, and none waits for the answers to the one before), and a repeat that
   // replaced a recording is announced. A 401 means the token was revoked or expired; the
   // profile is forgotten.
   const token = account?.token;
@@ -149,9 +151,12 @@ export const SessionProvider = ({
   useEffect(() => {
     if (serverUrl === undefined || token === undefined || accountUserId === undefined) return;
     const connection = { baseUrl: serverUrl, token };
+    const stale = gatherBursts<readonly QueryKey[]>(
+      (burst) => void refetchStale(queryClient, burst.flat()),
+    );
     const fiber = Effect.runFork(
       Stream.runForEach(liveCacheUpdates(xhrTransport, connection), (update) =>
-        Effect.promise(() => applyCacheUpdate(queryClient, update)).pipe(
+        Effect.sync(() => stale.add(applyCacheUpdate(queryClient, update))).pipe(
           Effect.andThen(
             update.replaced === undefined
               ? Effect.void
@@ -166,6 +171,7 @@ export const SessionProvider = ({
     );
     return () => {
       Effect.runFork(Fiber.interrupt(fiber));
+      stale.stop();
     };
   }, [serverUrl, token, accountUserId, queryClient, forgetAccount, toast]);
 

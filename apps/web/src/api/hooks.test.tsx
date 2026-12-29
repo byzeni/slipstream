@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { useQuery } from "@tanstack/react-query";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RecordingId, RuleId } from "@slipstream/domain";
 import { renderWithApi, type Rendered } from "~/test/render.tsx";
 import { clientsLayer, makeApi } from "./client.ts";
@@ -45,6 +45,29 @@ describe("data hooks against the mock server", () => {
       state: "completed",
     });
     await waitFor(() => expect(read("state")).toBe("completed"));
+  });
+
+  it("reloads a few times, not once per event, when a burst of events arrives", async () => {
+    rendered = await renderWithApi(<RaceState />);
+    const { host, server, waitFor } = rendered;
+    const read = (id: string) => host.querySelector(`[data-testid="${id}"]`)?.textContent;
+    await waitFor(() => expect(read("state")).toBe("recording"));
+    await waitFor(() => expect(read("status")).toBe("open"));
+
+    const asked = vi.spyOn(server, "handler");
+    const reloads = () =>
+      asked.mock.calls.filter(([request]) => new URL(request.url).pathname === "/api/recordings")
+        .length;
+    for (const entry of [...server.data.recordings, ...server.data.recordings]) {
+      server.publish({ _tag: "RecordingChanged", recordingId: entry.id, state: entry.state });
+    }
+    // The last change is on screen too, although nothing more arrives after it.
+    server.data.recordings = server.data.recordings.map((entry) =>
+      entry.id === "rennen-las-vegas" ? { ...entry, state: "incomplete" } : entry,
+    );
+    await waitFor(() => expect(read("state")).toBe("incomplete"));
+    expect(reloads()).toBeGreaterThan(0);
+    expect(reloads()).toBeLessThanOrEqual(3);
   });
 
   it("drops a recording another device deleted from what is on screen", async () => {
