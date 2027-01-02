@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChannelId, RecordingId } from "@slipstream/domain";
 import { renderWithApi, type Rendered } from "~/test/render.tsx";
 import { prefKeys } from "./player-prefs.ts";
@@ -8,10 +8,16 @@ import { mockBufferMillis } from "~/api/mock/playback.ts";
 import { LivePlayerPage, RangePlayerPage, RecordingPlayerPage } from "./watch-page.tsx";
 
 let rendered: Rendered | undefined;
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  // The sample data lies around now and is filed by year: a fixed day keeps the weekend in one.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-22T17:30:00Z"));
+});
 afterEach(async () => {
   await rendered?.unmount();
   rendered = undefined;
+  vi.useRealTimers();
 });
 
 const press = async (key: string) => {

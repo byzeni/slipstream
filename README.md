@@ -54,8 +54,8 @@ web app and an Android app for phones and Android TV.
 
 - HLS everywhere; stored recordings are the original stream, never re-encoded
 - Per-session playback decision from what the device can decode; hardware encoders (NVENC,
-  Quick Sync, VAAPI) are detected at startup. Converting on the fly is not finished yet: today
-  everything plays direct
+  Quick Sync, VAAPI) are detected at startup and convert the picture on the fly when a device
+  needs it, with the CPU as fallback
 
 **People and devices**
 
