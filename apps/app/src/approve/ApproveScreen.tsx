@@ -51,7 +51,7 @@ const Frame = ({ children }: { readonly children: ReactNode }) => {
   );
 };
 
-/** "Sign in a TV": typing the code by hand when there was nothing to scan. */
+/** "Sign in a TV or phone": typing the code by hand when there was nothing to scan. */
 const EnterCode = ({ onCode }: { readonly onCode: (code: string) => void }) => {
   const { colors, em, fonts } = useTheme();
   const [typed, setTyped] = useState("");
@@ -62,7 +62,7 @@ const EnterCode = ({ onCode }: { readonly onCode: (code: string) => void }) => {
   return (
     <Frame>
       <Text style={{ fontFamily: fonts.fUiSemiBold, fontSize: 1.5 * em, color: colors.fg }}>
-        {m.device_link_tv()}
+        {m.device_link()}
       </Text>
       <Text style={{ fontFamily: fonts.fUi, fontSize: em, color: colors.fg2 }}>
         {m.approve_enter_hint()}
@@ -224,7 +224,7 @@ const Approve = ({
     );
   }
   // Without the lookup the code can still be approved; it just cannot name the device first.
-  const device = pending.data?.device.name ?? m.approve_this_tv();
+  const device = pending.data?.device.name ?? m.approve_this_device();
 
   if (answer.isSuccess) {
     const approved = answer.variables.approve;
@@ -336,7 +336,7 @@ const Approve = ({
 
 /**
  * Phone "Approve TV sign-in" (design doc "Phone · Approve TV sign-in"), at `/link?code=QK74RM`.
- * Scanning the TV's QR code opens it through the app scheme or an App Link; "Sign in a TV" in
+ * Scanning the TV's QR code opens it through the app scheme or an App Link; "Sign in a TV or phone" in
  * Settings opens it without a code to type one. Shared TVs default to the household profile;
  * only admins can choose another profile than their own.
  */

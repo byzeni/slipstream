@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   type AvatarTone,
+  defaultProfile,
   profileChoices,
   type Role,
   type User,
@@ -17,7 +18,7 @@ import { ResultNote } from "~/ui/result-note.tsx";
 import { Avatar } from "~/ui/avatar.tsx";
 import { Field } from "~/ui/controls.tsx";
 import { Icon } from "~/ui/icon.tsx";
-import { CheckIcon, CloseIcon, TvIcon, WarningIcon } from "~/ui/icons.ts";
+import { CheckIcon, CloseIcon, PhoneIcon, TvIcon, WarningIcon } from "~/ui/icons.ts";
 import { Button } from "~/ui/primitives/button.tsx";
 import { Input } from "~/ui/primitives/input.tsx";
 import { LoadingScope, Sk } from "~/ui/skeleton.tsx";
@@ -42,13 +43,13 @@ interface Signable {
 /** Whom the TV signs in as: the shared household, or one named profile. */
 type Choice = { readonly kind: "household" } | { readonly kind: "profile"; readonly id: UserId };
 
-/** "Enter the code your TV shows", for when the QR code was not scanned. */
+/** "Enter the code the other device shows", for when the QR code was not scanned. */
 function EnterCode() {
   const navigate = useNavigate();
   const [code, setCode] = useState("");
   return (
     <AuthLayout>
-      <AuthHeading title={m.device_link_tv()} text={m.approve_enter_hint()} />
+      <AuthHeading title={m.device_link()} text={m.approve_enter_hint()} />
       <form
         className="grid gap-5"
         onSubmit={(event) => {
@@ -110,7 +111,7 @@ function CodeBoxes({ code }: { code: string }) {
   );
 }
 
-/** One "sign this TV in as" option: radio, who, what it means, avatars. */
+/** One "sign this device in as" option: radio, who, what it means, avatars. */
 function RoleOption({
   checked,
   onSelect,
@@ -202,8 +203,8 @@ function Outcome({ approved, device }: { approved: boolean; device: string }) {
 
 /**
  * "Sign in on Living Room TV?" (SPEC §8.8): the device, the code to compare, the warning, and
- * whom the TV signs in as: the household (profiles picked on the TV, never admin rights) or one
- * named profile. "This isn't my TV" blocks it.
+ * whom the device signs in as: on a TV the household (profiles picked there, never admin rights),
+ * or one named profile. "I don't know this device" blocks it.
  */
 function Approve({ code, me }: { code: string; me: User }) {
   const queries = useQueries();
@@ -221,18 +222,19 @@ function Approve({ code, me }: { code: string; me: User }) {
   const named = profileChoices(self, profiles.data);
   // A household TV switches between the non-admin profiles and never acts with admin rights.
   const household = (profiles.data ?? []).filter((person) => person.role !== "admin");
-  const [choice, setChoice] = useState<Choice>(
-    admin ? { kind: "household" } : { kind: "profile", id: me.id },
-  );
-  const offersHousehold = admin && household.length > 0;
+  const [choice, setChoice] = useState<Choice | undefined>(undefined);
+  // Only a TV is shared; a phone or tablet is one person's.
+  const tv = (pending.data?.device.kind ?? "tv") === "tv";
+  const offersHousehold = admin && tv && household.length > 0;
   const current: Choice =
-    choice.kind === "household" && !offersHousehold ? { kind: "profile", id: me.id } : choice;
+    choice ??
+    (offersHousehold ? { kind: "household" } : { kind: "profile", id: defaultProfile(named, me) });
   const loading = pending.isPending || (profiles.isPending && !profiles.isError);
 
   if (pending.isError && approveProblem(pending.error) === "invalidCode") {
     return (
       <AuthLayout>
-        <AuthHeading title={m.device_link_tv()} />
+        <AuthHeading title={m.device_link()} />
         <ResultNote tone="error">{m.approve_code_invalid()}</ResultNote>
         <Button size="lg" onClick={() => void navigate({ to: "/link", search: {} })}>
           {m.approve_other_code()}
@@ -240,7 +242,7 @@ function Approve({ code, me }: { code: string; me: User }) {
       </AuthLayout>
     );
   }
-  const device = pending.data?.device.name ?? m.approve_this_tv();
+  const device = pending.data?.device.name ?? m.approve_this_device();
   if (approve.isSuccess) return <Outcome approved={approve.variables.approve} device={device} />;
 
   return (
@@ -252,7 +254,7 @@ function Approve({ code, me }: { code: string; me: User }) {
         />
         <div className="panel flex items-center gap-3.5 p-4">
           <span className="grid size-13 flex-none place-items-center rounded-[14px] bg-brand-soft text-brand-fg">
-            <Icon icon={TvIcon} size={24} />
+            <Icon icon={tv ? TvIcon : PhoneIcon} size={24} />
           </span>
           <div className="min-w-0">
             <b className="block text-[16px] [overflow-wrap:anywhere]">

@@ -212,7 +212,7 @@ export const SettingsScreen = () => {
           <OptionRow
             key={row}
             icon="tv"
-            title={m.device_link_tv()}
+            title={m.device_link()}
             onPress={() => router.push("/link")}
           />
         );

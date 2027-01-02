@@ -53,7 +53,7 @@ export class DeviceCodeAuth extends Context.Service<DeviceCodeAuth, DeviceCodeEn
   );
 }
 
-/** Someone pressed "This isn't my TV" on the phone. */
+/** Someone pressed "I don't know this device" where the code was entered. */
 export class SignInDenied extends Data.TaggedError("SignInDenied") {}
 
 /** The server has no admin account yet, so nobody can approve a TV. */

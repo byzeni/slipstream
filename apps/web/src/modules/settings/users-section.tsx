@@ -492,7 +492,7 @@ export function UsersSection({
               nativeButton={false}
               render={<Link to="/link" />}
             >
-              {m.device_link_tv()}
+              {m.device_link()}
             </Button>
           }
         >

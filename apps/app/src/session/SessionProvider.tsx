@@ -15,9 +15,7 @@ import { xhrTransport } from "../api/xhr-transport.ts";
 import { useToast } from "../ui/toast.ts";
 import {
   addAccount,
-  decodeSession,
   emptySession,
-  encodeSession,
   forgetServer,
   lastUsedAccount,
   needsProfilePicker,
@@ -32,8 +30,7 @@ import {
 } from "./accounts.ts";
 import { SessionContext, type Session } from "./session-context.ts";
 import { revokeToken } from "./sign-out.ts";
-
-const STORAGE_KEY = "slipstream.session";
+import { loadSession, sessionSaver } from "./stored-session.ts";
 
 /** One runtime per connection, disposed when the connection changes or the app unmounts. */
 const useRuntime = (connection: Connection | undefined): ApiRuntime | undefined => {
@@ -67,7 +64,8 @@ export const SessionProvider = ({
   readonly children: ReactNode;
 }) => {
   const queryClient = useQueryClient();
-  const [loaded, setLoaded] = useState(false);
+  const [save, setSave] = useState<ReturnType<typeof sessionSaver> | undefined>(undefined);
+  const loaded = save !== undefined;
   const [stored, setStored] = useState<StoredSession>(emptySession);
   const [pickedUserId, setPickedUserId] = useState<string | undefined>(undefined);
   const [addingProfile, setAddingProfile] = useState(false);
@@ -75,12 +73,11 @@ export const SessionProvider = ({
 
   useEffect(() => {
     let cancelled = false;
-    SecureStore.getItemAsync(STORAGE_KEY)
-      .catch(() => null)
-      .then((text) => {
+    loadSession(SecureStore)
+      .then((session) => {
         if (cancelled) return;
-        setStored(decodeSession(text));
-        setLoaded(true);
+        setStored(session);
+        setSave(() => sessionSaver(SecureStore, session));
       })
       .catch(() => undefined);
     return () => {
@@ -89,9 +86,7 @@ export const SessionProvider = ({
   }, []);
 
   // Write every change back; a storage failure keeps working from memory.
-  useEffect(() => {
-    if (loaded) SecureStore.setItemAsync(STORAGE_KEY, encodeSession(stored)).catch(() => undefined);
-  }, [loaded, stored]);
+  useEffect(() => save?.(stored), [save, stored]);
 
   const needsPicker =
     (needsProfilePicker(stored, pickedUserId !== undefined) ||

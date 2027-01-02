@@ -37,7 +37,7 @@ record options, player state machine) under Vitest; screens need a device or emu
   (`deviceLinkUrl`). The app's `/link` route (`src/approve/`) is the "Approve TV sign-in" screen:
   it looks the code up (`GET /api/auth/device-code/{userCode}`) to name the device, offers admins
   every household profile (`GET /api/profiles`, household profile preselected) and answers
-  with `approveDeviceCode({ userCode, approve, userId? })`. Settings has "Sign in a TV" to type a
+  with `approveDeviceCode({ userCode, approve, userId? })`. Settings has "Sign in a TV or phone" to type a
   code. A link that arrives before anyone is signed in on the phone is kept until sign-in ends.
 - **Opening those links in the app**: `slipstream://link?code=…` always opens the app (scheme in
   `app.json`), so the web approve page can hand off to it. Servers have their own host names, so

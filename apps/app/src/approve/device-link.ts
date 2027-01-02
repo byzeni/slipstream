@@ -54,11 +54,11 @@ export const profileChoices = (
   return [self, ...profiles.filter((profile) => profile.id !== me.id)];
 };
 
-/** The request for "Sign in on TV" as `profile`; `userId` is only sent for someone else. */
+/** The request for "Sign in on the device" as `profile`; `userId` is only sent for someone else. */
 export const approveAs = (userCode: string, profile: UserId, me: Approver): DeviceCodeApproval =>
   profile === me.id ? { userCode, approve: true } : { userCode, approve: true, userId: profile };
 
-/** The request for "This isn't my TV". */
+/** The request for "I don't know this device". */
 export const blockSignIn = (userCode: string): DeviceCodeApproval => ({
   userCode,
   approve: false,

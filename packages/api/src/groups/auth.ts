@@ -123,7 +123,7 @@ export const DeviceCodeApproval = Schema.Struct({
 }).annotate({ identifier: "DeviceCodeApproval" });
 export type DeviceCodeApproval = typeof DeviceCodeApproval.Type;
 
-/** The request for "Sign in on TV" as `profile`; `userId` is only sent for someone else. */
+/** The request for "Sign in on the device" as `profile`; `userId` is only sent for someone else. */
 export const approveAs = (
   userCode: string,
   profile: UserId,
@@ -146,7 +146,7 @@ export const approveHousehold = (
   userId: defaultProfile(profiles, me),
 });
 
-/** The request for "This isn't my TV". */
+/** The request for "I don't know this device". */
 export const blockSignIn = (userCode: string): DeviceCodeApproval => ({
   userCode,
   approve: false,

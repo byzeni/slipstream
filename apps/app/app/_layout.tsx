@@ -90,6 +90,7 @@ const Screens = ({ unauthorized }: { readonly unauthorized: UnauthorizedSignal }
       <Stack.Protected guard={hasServer && !needsPicker && !ready}>
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="sign-in-password" />
+        <Stack.Screen name="sign-in-code" />
       </Stack.Protected>
       <Stack.Protected guard={ready}>
         {/* Home, Guide, Recordings and Settings: tabs, so moving between them never stacks. */}

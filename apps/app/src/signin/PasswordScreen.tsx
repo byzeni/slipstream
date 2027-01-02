@@ -2,7 +2,7 @@ import { m } from "@slipstream/i18n";
 import { Effect } from "effect";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Keyboard, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Api } from "../api/client.ts";
 import { useSession } from "../session/session-context.ts";
@@ -29,8 +29,8 @@ const problemText = (error: unknown): string => {
 };
 
 /**
- * Username and password sign-in: on a phone the way in, on TV the fallback for when
- * no phone is at hand. Under the mark like the connect screen; Sign in stays off until
+ * Username and password sign-in: on a phone the first way in, beside a code; on TV the fallback
+ * for when no phone is at hand. Under the mark like the connect screen; Sign in stays off until
  * both fields hold something, and a refusal is said under them.
  */
 export const PasswordScreen = () => {
@@ -130,7 +130,17 @@ export const PasswordScreen = () => {
               size={size}
               onPress={() => router.back()}
             />
-          ) : addingProfile && stored.accounts.length > 0 ? (
+          ) : (
+            <FocusButton
+              label={m.signin_use_code()}
+              onPress={() => {
+                // It would stay open over the QR code.
+                Keyboard.dismiss();
+                router.push("/sign-in-code");
+              }}
+            />
+          )}
+          {isTV ? null : addingProfile && stored.accounts.length > 0 ? (
             <FocusButton label={m.action_cancel()} variant="ghost" onPress={cancelAddProfile} />
           ) : (
             <FocusButton label={m.error_choose_server()} variant="ghost" onPress={forgetServer} />

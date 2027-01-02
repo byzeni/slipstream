@@ -107,7 +107,10 @@ const SignInBody = ({ onRetry }: { readonly onRetry: () => void }) => {
       }}
     >
       <View style={{ flex: isTV ? 1 : undefined, gap: em }}>
-        <AuthHeader title={m.signin_title()} lead={m.signin_scan()} />
+        <AuthHeader
+          title={m.signin_title()}
+          lead={isTV ? m.signin_scan() : m.signin_scan_other()}
+        />
         {code === undefined ? null : (
           <>
             <Text
@@ -172,6 +175,8 @@ const SignInBody = ({ onRetry }: { readonly onRetry: () => void }) => {
             label={m.signin_use_password()}
             preferredFocus={target === PASSWORD_KEY}
             onPress={() => {
+              // A phone came here from the password screen.
+              if (!isTV) return router.back();
               opening(PASSWORD_KEY);
               router.push("/sign-in-password");
             }}
@@ -233,8 +238,8 @@ const SignInBody = ({ onRetry }: { readonly onRetry: () => void }) => {
 
 /**
  * TV sign-in (design doc "TV · Sign-in"): a QR code and a short code that a phone approves,
- * refreshed by itself when it expires, with username and password as the fallback. Phones use
- * the same flow.
+ * refreshed by itself when it expires, with username and password as the fallback. On a phone
+ * it is the other way in, for someone whose sign-in an admin approves.
  */
 export const SignInScreen = () => {
   const [attempt, setAttempt] = useState(0);

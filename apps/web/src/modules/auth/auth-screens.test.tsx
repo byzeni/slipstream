@@ -1,10 +1,21 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
+import { DateTime } from "effect";
+import { type User, UserId } from "@slipstream/domain";
 import { mockInviteToken } from "~/api/mock/household.ts";
 import { mountWithMock } from "~/modules/settings/test-support.tsx";
 import { passwordStrength, safeRedirect } from "./auth-text.ts";
 import { InvitePage } from "./invite-page.tsx";
+import { LinkPage } from "./link-page.tsx";
 import { LoginPage } from "./login-page.tsx";
+
+const alex: User = {
+  id: UserId.make("alex"),
+  username: "alex",
+  displayName: "Alex",
+  role: "admin",
+  createdAt: DateTime.makeUnsafe(0),
+};
 
 let cleanup: (() => Promise<void>) | undefined;
 afterEach(async () => {
@@ -47,6 +58,41 @@ describe("sign-in", () => {
         "Wrong username or password.",
       ),
     );
+  });
+});
+
+/** Whom the device can be signed in as, and which is picked. */
+const choices = () =>
+  [...document.querySelectorAll('[role="radio"]')].map((option) => ({
+    text: option.textContent ?? "",
+    checked: option.getAttribute("aria-checked") === "true",
+  }));
+
+/** The page for a waiting code, of a device of this kind. */
+const openLink = async (kind: "tv" | "phone") => {
+  const view = await mountWithMock(<LinkPage code="QK74RM" me={alex} />, "/link");
+  cleanup = view.cleanup;
+  view.server.data.pendingSignIns = view.server.data.pendingSignIns.map((item) => ({
+    ...item,
+    userCode: "QK74RM",
+    device: { name: "Pixel", kind },
+  }));
+  await view.client.invalidateQueries();
+  await view.waitFor(() => expect(view.text()).toContain("Pixel"));
+  await view.waitFor(() => expect(choices().length).toBeGreaterThan(2));
+};
+
+describe("approving a sign-in", () => {
+  it("signs a TV in for everyone unless someone is picked", async () => {
+    await openLink("tv");
+    expect(choices()[0]).toMatchObject({ checked: true });
+    expect(choices()[0]?.text).toContain("Everyone");
+  });
+
+  it("signs a phone in as one person, never the admin by default", async () => {
+    await openLink("phone");
+    expect(choices().some((choice) => choice.text.includes("Everyone"))).toBe(false);
+    expect(choices().find((choice) => choice.checked)?.text).toContain("Household");
   });
 });
 
