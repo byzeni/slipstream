@@ -241,6 +241,12 @@ export const loadRecordings = (db: Database | Transaction, where?: SQL) =>
     for (const row of rows) {
       const [first, ...others] = ownersById.get(row.id) ?? [];
       if (first === undefined) {
+        // Deleted since its row was read, by this or another connection.
+        const [still] = yield* db
+          .select({ id: recordings.id })
+          .from(recordings)
+          .where(eq(recordings.id, row.id));
+        if (still === undefined) continue;
         return yield* Effect.die(new Error(`recording ${row.id} has no owner`));
       }
       result.push(

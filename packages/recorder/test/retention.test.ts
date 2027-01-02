@@ -366,4 +366,22 @@ describe("RetentionSweeper and DiskGuard", () => {
       );
     }),
   );
+  it.effect("goes on sweeping after a sweep that failed", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* makeHarness({ freeBytes: 10_000_000 });
+      let sweeps = 0;
+      const sweep = Effect.suspend(() => {
+        sweeps += 1;
+        return sweeps === 1
+          ? Effect.die("the database is busy")
+          : Effect.succeed({ recordingIds: [], segments: 0, bytes: 0 });
+      });
+      yield* advance(2.5).pipe(
+        Effect.provide(DiskGuard.layer({ floorBytes: 1_000_000, intervalMs: MINUTE })),
+        Effect.provideService(RetentionSweeper, { sweep }),
+        Effect.provide(layer),
+      );
+      assert.strictEqual(sweeps, 3);
+    }),
+  );
 });

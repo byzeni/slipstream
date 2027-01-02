@@ -21,6 +21,7 @@ interface Programme {
   readonly channelId: string;
   readonly start: string;
   readonly title: string;
+  readonly repeat: boolean;
 }
 interface Rule {
   readonly id: string;
@@ -94,6 +95,8 @@ const freshProgramme = () => {
   const programme = guide.find(
     (candidate) =>
       Date.parse(candidate.start) > Date.now() + HOUR &&
+      // A replay of a session already scheduled is skipped as a repeat.
+      !candidate.repeat &&
       !usedTitles.has(candidate.title) &&
       guide.filter((other) => other.title === candidate.title).length === 1,
   );

@@ -115,11 +115,11 @@ export const placeNumbers = (
 /**
  * Makes numbers unique: of channels sharing a number the first in guide order (by name) keeps
  * it and each later one moves to the next free number above. For lineups from before numbers
- * were unique.
+ * were unique; broadcast numbers ("2.1", "2.2") came later and stay as they are.
  */
 export const dedupeNumbers = (lineup: ReadonlyArray<NumberedChannel>): Array<NumberChange> => {
   const ordered = lineup
-    .filter((channel) => channel.number !== undefined)
+    .filter((channel) => channel.number !== undefined && channel.subNumber === undefined)
     .toSorted((a, b) => (a.number ?? 0) - (b.number ?? 0) || a.name.localeCompare(b.name) || 0);
   const taken = new Set(ordered.map((channel) => channel.number ?? 0));
   const seen = new Set<number>();

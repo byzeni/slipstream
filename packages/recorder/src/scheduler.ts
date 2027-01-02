@@ -337,6 +337,9 @@ export class Scheduler extends Context.Service<
     Layer.effect(Scheduler, makeScheduler(options));
 }
 
+/** When a step of the scheduler's loop that failed is tried again. */
+const RETRY_MS = 5000;
+
 const makeScheduler = Effect.fnUntraced(function* (options: SchedulerOptions) {
   const repo = yield* RecordingRepo;
   const segments = yield* SegmentRepo;
@@ -835,23 +838,38 @@ const makeScheduler = Effect.fnUntraced(function* (options: SchedulerOptions) {
   const missed = (recording: StoredRecording, now: number) =>
     end(recording.id, "failed", now, [...recording.problems, { _tag: "NoData" }], "missed");
 
-  /** Acts on everything due and returns when to look again. */
+  /**
+   * Acts on everything due and returns when to look again. A step that fails (a rule or channel
+   * deleted while the plan that used it was being written) is logged and tried again soon: it
+   * never stops the other recordings, nor the loop that starts and ends them.
+   */
   const tick = tickLock.withPermit(
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
+      let failed = false;
+      const guarded = (what: string, step: Effect.Effect<void>) =>
+        Effect.catchCause(step, (cause) => {
+          failed = true;
+          return Effect.logError(`${what} failed`, cause);
+        });
       if (dirty || now - lastPlanMs >= replanEveryMs) {
         dirty = false;
         lastPlanMs = now;
-        yield* planRules(now);
+        yield* guarded("Planning recordings", planRules(now));
+        if (failed) dirty = true;
       }
       for (const recording of yield* repo.list) {
         const range = paddedMs(recording);
         if (recording.state === "scheduled") {
-          if (now >= range.endMs) yield* missed(recording, now);
-          else if (now >= range.startMs) yield* start(recording, now);
+          if (now >= range.endMs) {
+            yield* guarded("Marking a missed recording", missed(recording, now));
+          } else if (now >= range.startMs) {
+            yield* guarded("Starting a recording", start(recording, now));
+          }
         } else if (recording.state === "recording") {
-          if (now >= range.endMs + endGraceMs) yield* finish(recording, now);
-          else yield* start(recording, now);
+          if (now >= range.endMs + endGraceMs) {
+            yield* guarded("Ending a recording", finish(recording, now));
+          } else yield* guarded("Starting a recording", start(recording, now));
         }
       }
       const upcoming = (yield* repo.list).flatMap((recording) => {
@@ -860,7 +878,10 @@ const makeScheduler = Effect.fnUntraced(function* (options: SchedulerOptions) {
         if (recording.state === "recording") return [range.endMs + endGraceMs];
         return [];
       });
-      return Math.min(lastPlanMs + replanEveryMs, ...upcoming.filter((time) => time > now));
+      return Math.min(
+        failed ? now + RETRY_MS : lastPlanMs + replanEveryMs,
+        ...upcoming.filter((time) => time > now),
+      );
     }),
   );
 
@@ -874,7 +895,12 @@ const makeScheduler = Effect.fnUntraced(function* (options: SchedulerOptions) {
 
   yield* Effect.gen(function* () {
     while (true) {
-      const next = yield* tick;
+      const next = yield* Effect.catchCause(tick, (cause) =>
+        Effect.andThen(
+          Effect.logError("Looking for due recordings failed", cause),
+          Effect.map(Clock.currentTimeMillis, (now) => now + RETRY_MS),
+        ),
+      );
       const now = yield* Clock.currentTimeMillis;
       yield* Effect.raceFirst(Effect.sleep(Math.max(1, next - now)), Queue.take(signal));
     }

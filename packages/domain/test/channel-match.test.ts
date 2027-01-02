@@ -242,6 +242,17 @@ describe("channel numbers", () => {
       { id: a, number: 5 },
     ]);
   });
+
+  it("leaves broadcast numbers alone: 2.1 and 2.2 share no number", () => {
+    expect(
+      dedupeNumbers([
+        { id: a, name: "KPRC-HD", number: 2, subNumber: 1 },
+        { id: b, name: "StartTV", number: 2, subNumber: 2 },
+        { id: c, name: "ZDF", number: 2 },
+        { id: d, name: "arte", number: 2 },
+      ]),
+    ).toEqual([{ id: c, number: 3 }]);
+  });
 });
 
 describe("guideSuggestions", () => {

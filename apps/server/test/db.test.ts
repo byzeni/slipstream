@@ -9,7 +9,7 @@ import { makeWithDefaults } from "drizzle-orm/effect-sqlite-node";
 import { Cause, Context, Effect, Exit, Layer } from "effect";
 import * as Reactivity from "effect/reactivity/Reactivity";
 import { ServerConfig } from "../src/config.ts";
-import { Db } from "../src/db/client.ts";
+import { databaseFile, Db } from "../src/db/client.ts";
 import { BASELINE, migrateWithBackup, migrationsFolder, SQUASHED_LAST } from "../src/db/migrate.ts";
 import { defaultLayout, isAnchor } from "@slipstream/domain";
 import {
@@ -25,7 +25,12 @@ import {
 } from "../src/db/schema.ts";
 import { ftsQuery } from "../src/guide/service.ts";
 import { checkStoredSettings } from "../src/settings/service.ts";
-import { loadRecording, retainedEndSql, retainedStartSql } from "../src/recordings/store.ts";
+import {
+  loadRecording,
+  loadRecordings,
+  retainedEndSql,
+  retainedStartSql,
+} from "../src/recordings/store.ts";
 import { tempDir, testSettings } from "./support.ts";
 
 /** Opens the database for the rest of the surrounding scope. */
@@ -161,6 +166,46 @@ describe("Db", () => {
       assert.isTrue(anchor !== undefined && isAnchor(anchor.recording));
       const shown = yield* loadRecording(db.read, "shown");
       assert.isFalse(shown === undefined || "hiddenReason" in shown.recording);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("leaves out a recording deleted while the list was being read", () =>
+    Effect.gen(function* () {
+      const root = yield* tempDir;
+      const db = yield* openDb(root);
+      const jonas = { id: "jonas", username: "jonas", displayName: "Jonas" };
+      yield* db.write
+        .insert(users)
+        .values({ ...jonas, role: "user", passwordHash: "!", createdAt: 0 });
+      const channel = { id: "c1", name: "Das Erste", favourite: false, hidden: false };
+      yield* db.write.insert(channels).values(channel);
+      yield* db.write.insert(recordings).values([recording("gone", {}), recording("kept", {})]);
+      yield* db.write
+        .insert(recordingOwners)
+        .values(
+          ["gone", "kept"].map((recordingId) => ({ recordingId, userId: "jonas", addedAt: 0 })),
+        );
+      const other = new DatabaseSync(join(root, "config", databaseFile));
+      other.exec("PRAGMA foreign_keys = ON");
+      let reads = 0;
+      // Deleted by someone else between the read of the recordings and that of their owners.
+      const read = new Proxy(db.read, {
+        get: (target, key) => {
+          if (key === "select" && ++reads === 2) {
+            other.exec("DELETE FROM recordings WHERE id = 'gone'");
+          }
+          return Reflect.get(target, key) as unknown;
+        },
+      });
+      const list = yield* loadRecordings(read);
+      assert.deepStrictEqual(
+        list.map((stored) => stored.recording.id as string),
+        ["kept"],
+      );
+      // An owner missing for any other reason is still a broken invariant.
+      other.exec("DELETE FROM recording_owners");
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(loadRecordings(db.read))));
+      other.close();
     }).pipe(Effect.scoped),
   );
 

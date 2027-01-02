@@ -1219,19 +1219,20 @@ const makePlayback = Effect.gen(function* () {
   const close = (sessionId: string) =>
     locked(sessionId)(
       Effect.gen(function* () {
-        const session = yield* Ref.modify(sessions, (map) => {
-          const open = map.get(sessionId);
-          if (open === undefined) return [undefined, map] as const;
+        yield* Ref.update(sessions, (map) => {
+          if (!map.has(sessionId)) return map;
           const next = new Map(map);
           next.delete(sessionId);
-          return [open, next] as const;
+          return next;
         });
         yield* write
           .delete(playbackSessions)
           .where(eq(playbackSessions.id, sessionId))
           .pipe(Effect.orDie);
         yield* transcoder.release(sessionId);
-        if (session?.request.source._tag === "Live") yield* recorder.releaseLive(sessionId);
+        // Also one that failed or was left while it opened: it holds its capture before it is
+        // in `sessions`.
+        yield* recorder.releaseLive(sessionId);
       }),
     );
 

@@ -15,13 +15,13 @@
  * service validates requests, keeps the library fields and answers queries.
  */
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
-import { Clock, Context, DateTime, Effect, Layer } from "effect";
+import { Clock, Context, DateTime, Effect, Layer, Schema } from "effect";
 import {
   Conflict,
   Forbidden,
   InvalidInput,
   NotFound,
-  type RecordingEntry,
+  RecordingEntry,
   type RecordingRequest,
   type RecordingUpdate,
   type ReplacesRef,
@@ -126,7 +126,11 @@ const requireSole = (actor: User, recording: Recording) =>
     ? Effect.void
     : Effect.fail(new Forbidden());
 
+const isEntry = Schema.is(RecordingEntry);
+
 const makeRecordings = Effect.gen(function* () {
+  /** Recordings already named in the log as damaged. */
+  const damaged = new Set<string>();
   const { write, read } = yield* Db;
   const guide = yield* Guide;
   const recorder = yield* Recorder;
@@ -377,8 +381,21 @@ const makeRecordings = Effect.gen(function* () {
           sizes.get(item.recording.id) ?? 0,
         ),
       );
+      // One that can't be sent (a picture's address that is none) must not take the list with it.
+      const good = entries.filter(isEntry);
+      if (good.length < entries.length) {
+        const sent = new Set(good);
+        for (const entry of entries) {
+          // Once each: every client reads the list again after every change.
+          if (sent.has(entry) || damaged.has(entry.id)) continue;
+          damaged.add(entry.id);
+          yield* Effect.logWarning("A recording is left out of the list: its data is damaged").pipe(
+            Effect.annotateLogs({ recordingId: entry.id }),
+          );
+        }
+      }
       // Running recordings first, then the newest.
-      return entries.toSorted(
+      return good.toSorted(
         (a, b) =>
           Number(b.state === "recording") - Number(a.state === "recording") ||
           DateTime.toEpochMillis(b.start) - DateTime.toEpochMillis(a.start),

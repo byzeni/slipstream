@@ -4,12 +4,15 @@
  * - a live session whose player stops fetching (closed tab, app in the background) is released
  *   after the idle timeout and its ffmpeg stops once the channel stopped lingering, while a session that keeps fetching and a
  *   recording on another channel keep theirs; a viewer that comes back holds a capture again;
+ * - a viewer who leaves before the first picture lets the channel go at once;
  * - a capture the source refuses at once still gets its `captures` row (failed) and keeps
  *   ffmpeg's own log lines in `capture_logs`;
  * - a live session survives a restart (the player's next fetch holds a capture again), and one
  *   nobody used for a day is ended, letting go of its hold.
  */
 import { execFile, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { promisify } from "node:util";
 import { startFakeSource } from "@slipstream/fake-source";
 import { describe, expect, it } from "vitest";
@@ -88,6 +91,53 @@ const activeOn = async (admin: Browser, channelId: string) =>
   (await captures(admin, true)).filter((row) => row.channelId === channelId).length;
 
 describe.skipIf(!hasFfmpeg)("live viewers and capture rows with real ffmpeg", () => {
+  it("lets a channel go when its viewer leaves before the first picture", async () => {
+    // A provider that answers and then sends nothing.
+    const silent = createServer((request, response) => {
+      if (request.url === "/playlist.m3u") {
+        response.end(
+          `#EXTM3U\n#EXTINF:-1 tvg-id="quiet",Quiet\nhttp://${request.headers.host}/s.ts\n`,
+        );
+      } else if (request.url === "/epg.xml") response.end("<tv></tv>");
+      else response.writeHead(200, { "content-type": "video/mp2t" }).flushHeaders();
+    });
+    await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+    const { port } = silent.address() as AddressInfo;
+    const server = await startTestServer();
+    try {
+      const { admin, channelIds } = await withSource(server, `http://127.0.0.1:${port}`);
+      const watching = async () =>
+        (
+          (await admin.request("GET", "/api/streams")).json as Array<{
+            counts: { watching: number };
+          }>
+        )[0]?.counts.watching;
+      const leave = new AbortController();
+      const opening = fetch(new URL("/api/playback/sessions", server.url), {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          cookie: [...admin.cookies].map(([name, value]) => `${name}=${value}`).join("; "),
+          "x-csrf-token": admin.cookies.get("slipstream_csrf") ?? "",
+        },
+        body: JSON.stringify({
+          source: { _tag: "Live", channelId: channelIds[0] },
+          capabilities,
+          quality: { _tag: "Auto" },
+        }),
+        signal: leave.signal,
+      }).catch(() => undefined);
+      await expect.poll(watching, { timeout: 5000 }).toBe(1);
+      leave.abort();
+      await opening;
+      await expect.poll(watching, { timeout: 5000 }).toBe(0);
+    } finally {
+      await server.close();
+      silent.closeAllConnections();
+      silent.close();
+    }
+  });
+
   it(
     "releases a live viewer that stops fetching, keeps one that fetches and the recordings",
     { timeout: 120_000 },

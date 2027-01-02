@@ -106,6 +106,7 @@ export class DiskGuard extends Context.Service<
               Effect.annotateLogs({ path: error.path, error: error.message }),
             ),
           ),
+          Effect.catchCause((cause) => Effect.logError("Sweeping the segment store failed", cause)),
           Effect.repeat(Schedule.spaced(options.intervalMs ?? 60_000)),
           Effect.forkScoped,
         );

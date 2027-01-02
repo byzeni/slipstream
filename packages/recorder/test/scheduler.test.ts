@@ -48,6 +48,34 @@ const withBehaviour = (behaviour: Behaviour) =>
   makeHarness({ programmes: [race], rules: [f1], behaviours: { [url]: behaviour } });
 
 describe("Scheduler", () => {
+  it.effect("starts and ends recordings while planning fails, and plans again soon after", () =>
+    Effect.gen(function* () {
+      const { harness, layer } = yield* makeHarness({ programmes: [race] });
+      const guide = { ...harness.guide };
+      yield* Effect.gen(function* () {
+        const scheduler = yield* Scheduler;
+        yield* advance(0.1);
+        yield* scheduler.recordRange({
+          channelId: daserste,
+          title: "Boxengasse",
+          start: at(5),
+          end: at(15),
+          ownerId: alice,
+        });
+        Object.assign(harness.guide, { programmes: () => Effect.die("the guide is gone") });
+        yield* harness.rules.replace([f1]);
+        yield* advance(6);
+        assert.strictEqual((yield* only).state, "recording");
+        yield* advance(10);
+        assert.strictEqual((yield* only).state, "completed");
+
+        Object.assign(harness.guide, guide);
+        yield* advance(0.2);
+        assert.strictEqual((yield* byTitle(race.title))?.state, "scheduled");
+      }).pipe(Effect.provide(layer));
+    }),
+  );
+
   it.effect("records a rule match from start minus padding to end plus padding", () =>
     Effect.gen(function* () {
       const { harness, layer } = yield* makeHarness({
