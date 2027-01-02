@@ -21,13 +21,14 @@ export interface GuideHarness {
 
 /** Waits until `check` stops throwing, letting React and the mock make progress. */
 const waitFor = async (check: () => void, timeoutMs = 3000) => {
-  const deadline = Date.now() + timeoutMs;
+  // Not Date: tests may pin it, and the wait would never end.
+  const deadline = performance.now() + timeoutMs;
   for (;;) {
     try {
       check();
       return;
     } catch (error) {
-      if (Date.now() > deadline) throw error;
+      if (performance.now() > deadline) throw error;
       await act(() => new Promise((resolve) => setTimeout(resolve, 15)));
     }
   }
